@@ -1,0 +1,2 @@
+<a href="https://appleid.apple.com/auth/authorize?client_id=ie.irishnightlife.web&amp;redirect_uri=https%3A%2F%2Ffwpjwnwdxhxurtcgkhrn.supabase.co%2Fauth%2Fv1%2Fcallback&amp;response_mode=form_post&amp;response_type=code&amp;scope=email+name&amp;state=b61e27af-418b-4f7b-9010-3153da4897d7">Found</a>.
+
