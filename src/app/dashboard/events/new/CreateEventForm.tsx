@@ -141,9 +141,9 @@ export function CreateEventForm({
         music_genre: genre.trim() || null,
         ticket_url: validation.normalizedTicketUrl,
         image_url: venue.images?.[0] ?? null,
-        is_published: publish,
+        is_published: false,
       })
-      .select('slug')
+      .select('id, slug')
       .single()
 
     if (eventError || !data) {
@@ -151,6 +151,36 @@ export function CreateEventForm({
       setSaving(false)
       setError(DASHBOARD_GENERIC_CREATE_ERROR)
       return
+    }
+
+    if (publish) {
+      const publishResponse = await fetch(`/api/events/${data.id}/publish`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ startCheckout: true }),
+      })
+      const publishBody = (await publishResponse.json()) as {
+        status?: string
+        checkoutUrl?: string
+        error?: string
+      }
+
+      if (publishBody.checkoutUrl) {
+        window.location.href = publishBody.checkoutUrl
+        return
+      }
+
+      if (!publishResponse.ok || publishBody.status !== 'published') {
+        submittingRef.current = false
+        setSaving(false)
+        setError(
+          publishBody.error ||
+            'Event saved as a draft, but publishing needs payment or an active subscription. Open Billing to continue.'
+        )
+        router.push('/dashboard/events')
+        router.refresh()
+        return
+      }
     }
 
     router.push(`/events/${data.slug}`)
@@ -616,8 +646,12 @@ export function CreateEventForm({
         </label>
 
         <p className="text-xs text-muted-foreground">
-          Drafts remain private to you. Published events appear on IrishNightlife.ie once your
-          venue is verified.
+          Drafts are free and private. Publishing uses one of your 3 free slots this month, or
+          Checkout for €9 PAYG / Unlimited subscription when the free allowance is used. See{' '}
+          <Link href="/dashboard/billing" className="text-hotpink underline-offset-2 hover:underline">
+            Billing
+          </Link>
+          .
         </p>
       </section>
 

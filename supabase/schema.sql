@@ -9,7 +9,7 @@ CREATE TYPE user_role AS ENUM ('consumer', 'venue_owner', 'admin');
 
 -- Users table (extends Supabase auth.users)
 CREATE TABLE public.users (
-  id UUID REFERENCES auth.users(id) PRIMARY KEY,
+  id UUID REFERENCES auth.users(id) ON DELETE CASCADE PRIMARY KEY,
   email TEXT UNIQUE NOT NULL,
   full_name TEXT,
   role user_role DEFAULT 'consumer',
@@ -49,8 +49,10 @@ CREATE TABLE public.venues (
   logo_url TEXT,
   is_verified BOOLEAN DEFAULT FALSE,
   is_featured BOOLEAN DEFAULT FALSE,
-  subscription_tier TEXT DEFAULT 'free', -- free, basic, premium
-  subscription_status TEXT DEFAULT 'active', -- active, cancelled, expired
+  subscription_tier TEXT DEFAULT 'free', -- free, payg, unlimited
+  subscription_status TEXT DEFAULT 'active', -- active, past_due, cancelled, expired
+  stripe_customer_id TEXT UNIQUE,
+  stripe_subscription_id TEXT UNIQUE,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
@@ -78,8 +80,22 @@ CREATE TABLE public.events (
   recurring_pattern JSONB, -- {frequency: 'weekly', day: 'friday'}
   is_published BOOLEAN DEFAULT FALSE,
   is_featured BOOLEAN DEFAULT FALSE,
+  published_at TIMESTAMP WITH TIME ZONE,
+  billing_kind TEXT CHECK (billing_kind IS NULL OR billing_kind IN ('free', 'payg', 'subscription')),
+  stripe_checkout_session_id TEXT,
+  stripe_payment_intent_id TEXT,
+  payg_paid_at TIMESTAMP WITH TIME ZONE,
+  payg_refunded_at TIMESTAMP WITH TIME ZONE,
+  billing_risk_flag BOOLEAN DEFAULT FALSE NOT NULL,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Stripe webhook idempotency (service-role only)
+CREATE TABLE public.stripe_webhook_events (
+  stripe_event_id TEXT PRIMARY KEY,
+  event_type TEXT NOT NULL,
+  processed_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
 -- User favorites

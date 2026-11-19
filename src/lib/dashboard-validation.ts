@@ -19,10 +19,11 @@ export type DashboardNavRoute =
   | '/dashboard'
   | '/dashboard/events'
   | '/dashboard/events/new'
+  | '/dashboard/billing'
   | '/dashboard/profile'
 
 export interface DashboardNavItem {
-  label: 'Overview' | 'Events' | 'Add Event' | 'Venue Profile'
+  label: 'Overview' | 'Events' | 'Add Event' | 'Billing' | 'Venue Profile'
   href: DashboardNavRoute
 }
 
@@ -30,6 +31,7 @@ export const DASHBOARD_NAV_ITEMS: readonly DashboardNavItem[] = [
   { label: 'Overview', href: '/dashboard' },
   { label: 'Events', href: '/dashboard/events' },
   { label: 'Add Event', href: '/dashboard/events/new' },
+  { label: 'Billing', href: '/dashboard/billing' },
   { label: 'Venue Profile', href: '/dashboard/profile' },
 ] as const
 
@@ -54,6 +56,8 @@ export function isDashboardNavItemActive(
       return clean === '/dashboard/events'
     case '/dashboard/events/new':
       return clean === '/dashboard/events/new' || clean.startsWith('/dashboard/events/new/')
+    case '/dashboard/billing':
+      return clean === '/dashboard/billing' || clean.startsWith('/dashboard/billing/')
     case '/dashboard/profile':
       return clean === '/dashboard/profile' || clean.startsWith('/dashboard/profile/')
     default: {

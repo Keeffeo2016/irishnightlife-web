@@ -37,6 +37,12 @@ export const termsDocument: LegalDocument = {
       ],
     },
     {
+      heading: 'Venue billing',
+      paragraphs: [
+        'Verified venue owners may publish up to three events free of charge each calendar month (Europe/Dublin). Drafts do not count. Additional publishes may be paid per event, or covered by an unlimited monthly subscription. Pay-as-you-go fees may be refunded automatically if you unpublish or delete the paid event within 24 hours of payment and before the event start time. Subscription renewals, cancellations, and payment-method updates are handled through Stripe’s customer portal. Consumer tickets sold by venues remain outside these Terms unless we state otherwise.',
+      ],
+    },
+    {
       heading: 'Acceptable use',
       paragraphs: ['You agree not to:'],
       bullets: [

@@ -105,6 +105,7 @@ test('isPublicPath correctly identifies public routes', () => {
 
   // Public API routes
   assert.equal(isPublicPath('/api/planner'), true)
+  assert.equal(isPublicPath('/api/stripe/webhook'), true)
 
   // Protected routes
   assert.equal(isPublicPath('/dashboard'), false)

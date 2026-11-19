@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation'
 import {
   Building2,
   CalendarDays,
+  CreditCard,
   ExternalLink,
   LayoutDashboard,
   PlusCircle,
@@ -38,6 +39,8 @@ function NavIcon({
       return <CalendarDays className={iconClass} aria-hidden="true" />
     case '/dashboard/events/new':
       return <PlusCircle className={iconClass} aria-hidden="true" />
+    case '/dashboard/billing':
+      return <CreditCard className={iconClass} aria-hidden="true" />
     case '/dashboard/profile':
       return <Building2 className={iconClass} aria-hidden="true" />
     default: {

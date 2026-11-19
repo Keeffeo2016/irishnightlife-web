@@ -47,7 +47,7 @@ export function isPublicPath(pathname: string): boolean {
     return true
   }
 
-  if (pathname === '/api/planner') {
+  if (pathname === '/api/planner' || pathname === '/api/stripe/webhook') {
     return true
   }
 

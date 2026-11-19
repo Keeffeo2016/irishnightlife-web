@@ -40,8 +40,10 @@ export interface Venue {
   logo_url: string | null
   is_verified: boolean
   is_featured: boolean
-  subscription_tier: 'free' | 'basic' | 'premium'
-  subscription_status: 'active' | 'cancelled' | 'expired'
+  subscription_tier: 'free' | 'payg' | 'unlimited'
+  subscription_status: 'active' | 'past_due' | 'cancelled' | 'expired'
+  stripe_customer_id: string | null
+  stripe_subscription_id: string | null
   created_at: string
   updated_at: string
 }
@@ -77,6 +79,13 @@ export interface Event {
   recurring_pattern: RecurringPattern | null
   is_published: boolean
   is_featured: boolean
+  published_at: string | null
+  billing_kind: 'free' | 'payg' | 'subscription' | null
+  stripe_checkout_session_id: string | null
+  stripe_payment_intent_id: string | null
+  payg_paid_at: string | null
+  payg_refunded_at: string | null
+  billing_risk_flag: boolean
   created_at: string
   updated_at: string
 }

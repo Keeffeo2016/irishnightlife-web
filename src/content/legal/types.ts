@@ -18,4 +18,4 @@ export const LEGAL_CONTROLLER = {
   email: 'privacy@irishnightlife.ie',
 } as const
 
-export const LEGAL_LAST_UPDATED = '14 November 2026'
+export const LEGAL_LAST_UPDATED = '19 November 2026'

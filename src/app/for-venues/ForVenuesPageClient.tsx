@@ -121,11 +121,10 @@ export default function ForVenuesPage() {
       <section id="pricing" className="py-16 bg-background">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <h2 className="text-3xl font-bold text-foreground text-center mb-12">Simple Pricing</h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-5xl mx-auto">
-            {/* Free Tier */}
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-8 max-w-6xl mx-auto">
             <Card className="bg-card border-border">
               <CardContent className="p-6">
-                <h3 className="text-xl font-bold text-foreground mb-2">Basic</h3>
+                <h3 className="text-xl font-bold text-foreground mb-2">Free</h3>
                 <div className="text-4xl font-bold text-foreground mb-4">
                   Free
                   <span className="text-lg text-muted-foreground font-normal">/month</span>
@@ -137,11 +136,11 @@ export default function ForVenuesPage() {
                   </li>
                   <li className="flex items-center gap-2 text-muted-foreground">
                     <CheckCircle className="h-5 w-5 text-primary" />
-                    Up to 5 events/month
+                    3 published events/month
                   </li>
                   <li className="flex items-center gap-2 text-muted-foreground">
                     <CheckCircle className="h-5 w-5 text-primary" />
-                    Basic analytics
+                    Drafts never count
                   </li>
                 </ul>
                 <Link href="/auth/signup?role=venue">
@@ -152,13 +151,41 @@ export default function ForVenuesPage() {
               </CardContent>
             </Card>
 
-            {/* Premium Tier */}
+            <Card className="bg-card border-border">
+              <CardContent className="p-6">
+                <h3 className="text-xl font-bold text-foreground mb-2">Pay as you go</h3>
+                <div className="text-4xl font-bold text-foreground mb-4">
+                  €9
+                  <span className="text-lg text-muted-foreground font-normal">/event</span>
+                </div>
+                <ul className="space-y-3 mb-6">
+                  <li className="flex items-center gap-2 text-muted-foreground">
+                    <CheckCircle className="h-5 w-5 text-primary" />
+                    After your 3 free publishes
+                  </li>
+                  <li className="flex items-center gap-2 text-muted-foreground">
+                    <CheckCircle className="h-5 w-5 text-primary" />
+                    Pay only when you publish
+                  </li>
+                  <li className="flex items-center gap-2 text-muted-foreground">
+                    <CheckCircle className="h-5 w-5 text-primary" />
+                    24h refund if unpublished before start
+                  </li>
+                </ul>
+                <Link href="/auth/signup?role=venue">
+                  <Button variant="brand-outline" className="w-full">
+                    Get Started
+                  </Button>
+                </Link>
+              </CardContent>
+            </Card>
+
             <Card className="bg-card border-2 border-primary relative">
               <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-primary text-primary-foreground px-4 py-1 rounded-full text-sm font-semibold">
                 Most Popular
               </div>
               <CardContent className="p-6">
-                <h3 className="text-xl font-bold text-foreground mb-2">Premium</h3>
+                <h3 className="text-xl font-bold text-foreground mb-2">Unlimited</h3>
                 <div className="text-4xl font-bold text-foreground mb-4">
                   €29
                   <span className="text-lg text-muted-foreground font-normal">/month</span>
@@ -166,34 +193,25 @@ export default function ForVenuesPage() {
                 <ul className="space-y-3 mb-6">
                   <li className="flex items-center gap-2 text-muted-foreground">
                     <CheckCircle className="h-5 w-5 text-primary" />
-                    Everything in Basic
+                    Unlimited published events
                   </li>
                   <li className="flex items-center gap-2 text-muted-foreground">
                     <CheckCircle className="h-5 w-5 text-primary" />
-                    Unlimited events
+                    Cards, Apple Pay, Google Pay
                   </li>
                   <li className="flex items-center gap-2 text-muted-foreground">
                     <CheckCircle className="h-5 w-5 text-primary" />
-                    Advanced analytics
-                  </li>
-                  <li className="flex items-center gap-2 text-muted-foreground">
-                    <CheckCircle className="h-5 w-5 text-primary" />
-                    Verified badge
-                  </li>
-                  <li className="flex items-center gap-2 text-muted-foreground">
-                    <CheckCircle className="h-5 w-5 text-primary" />
-                    Featured in AI Planner
+                    Cancel anytime in billing portal
                   </li>
                 </ul>
                 <Link href="/auth/signup?role=venue">
                   <Button variant="brand" className="w-full">
-                    Start Premium
+                    Start Unlimited
                   </Button>
                 </Link>
               </CardContent>
             </Card>
 
-            {/* Enterprise Tier */}
             <Card className="bg-card border-border">
               <CardContent className="p-6">
                 <h3 className="text-xl font-bold text-foreground mb-2">Enterprise</h3>
@@ -203,7 +221,7 @@ export default function ForVenuesPage() {
                 <ul className="space-y-3 mb-6">
                   <li className="flex items-center gap-2 text-muted-foreground">
                     <CheckCircle className="h-5 w-5 text-primary" />
-                    Everything in Premium
+                    Everything in Unlimited
                   </li>
                   <li className="flex items-center gap-2 text-muted-foreground">
                     <CheckCircle className="h-5 w-5 text-primary" />
@@ -212,10 +230,6 @@ export default function ForVenuesPage() {
                   <li className="flex items-center gap-2 text-muted-foreground">
                     <CheckCircle className="h-5 w-5 text-primary" />
                     Priority support
-                  </li>
-                  <li className="flex items-center gap-2 text-muted-foreground">
-                    <CheckCircle className="h-5 w-5 text-primary" />
-                    Custom integrations
                   </li>
                 </ul>
                 <Link href="/contact">

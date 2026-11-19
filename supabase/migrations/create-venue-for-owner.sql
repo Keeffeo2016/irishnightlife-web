@@ -106,3 +106,36 @@ $$;
 REVOKE ALL ON FUNCTION private.create_venue_for_owner FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION private.create_venue_for_owner TO authenticated;
 GRANT EXECUTE ON FUNCTION private.create_venue_for_owner TO service_role;
+
+-- PostgREST .rpc() only resolves functions in the public schema by default.
+-- Keep the implementation in private; expose a thin public wrapper.
+CREATE OR REPLACE FUNCTION public.create_venue_for_owner(
+  p_name TEXT,
+  p_address TEXT,
+  p_city TEXT,
+  p_county TEXT,
+  p_eircode TEXT,
+  p_venue_type TEXT DEFAULT 'pub',
+  p_description TEXT DEFAULT NULL
+)
+RETURNS UUID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, private
+AS $$
+BEGIN
+  RETURN private.create_venue_for_owner(
+    p_name,
+    p_address,
+    p_city,
+    p_county,
+    p_eircode,
+    p_venue_type,
+    p_description
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.create_venue_for_owner(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.create_venue_for_owner(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.create_venue_for_owner(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT) TO service_role;

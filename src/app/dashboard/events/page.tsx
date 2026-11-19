@@ -23,6 +23,7 @@ import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
+import { EventBillingActions } from './EventBillingActions'
 
 export const instant = false
 
@@ -297,7 +298,8 @@ function EventList({
               </div>
             </div>
 
-            <div className="shrink-0">
+            <div className="flex shrink-0 flex-col items-stretch gap-2 sm:items-end">
+              <EventBillingActions eventId={event.id} isPublished={event.is_published} />
               <Link
                 href={`/events/${event.slug}`}
                 className={cn(

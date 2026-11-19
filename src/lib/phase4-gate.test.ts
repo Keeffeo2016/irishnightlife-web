@@ -441,6 +441,7 @@ test('dashboard navigation items and active route matching distinguish /dashboar
       { label: 'Overview', href: '/dashboard' },
       { label: 'Events', href: '/dashboard/events' },
       { label: 'Add Event', href: '/dashboard/events/new' },
+      { label: 'Billing', href: '/dashboard/billing' },
       { label: 'Venue Profile', href: '/dashboard/profile' },
     ]
   )
@@ -459,6 +460,9 @@ test('dashboard navigation items and active route matching distinguish /dashboar
     isDashboardNavItemActive('/dashboard/events/new?venue=123', '/dashboard/events/new'),
     true
   )
+
+  assert.equal(isDashboardNavItemActive('/dashboard/billing', '/dashboard/billing'), true)
+  assert.equal(isDashboardNavItemActive('/dashboard/events', '/dashboard/billing'), false)
 
   // /dashboard/profile matches /dashboard/profile
   assert.equal(isDashboardNavItemActive('/dashboard/profile', '/dashboard/profile'), true)

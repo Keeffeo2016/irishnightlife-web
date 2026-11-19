@@ -59,6 +59,7 @@ export const privacyDocument: LegalDocument = {
       bullets: [
         'Supabase — authentication, database, and file storage (including venue images).',
         'Vercel — website hosting and delivery.',
+        'Stripe — venue-owner billing and payment processing.',
         'Google and Apple — optional sign-in (OAuth) when you choose those providers.',
         'Google Fonts — font delivery used in the site appearance.',
         'OpenStreetMap — map tiles when interactive maps are shown.',
@@ -67,7 +68,10 @@ export const privacyDocument: LegalDocument = {
     {
       heading: 'Payments',
       paragraphs: [
-        'We do not currently process payments or store card details on IrishNightlife.ie. If paid subscriptions or ticketing are added later, this policy will be updated and the payment provider will be named.',
+        'Venue owners may pay for additional event publishes or an unlimited publishing subscription through Stripe. We do not store full card numbers on our servers. Stripe processes payment details on our behalf. Payment records may include billing email, customer and subscription identifiers, and publish/payment status needed to enforce entitlements.',
+      ],
+      bullets: [
+        'Stripe — payment processing for venue-owner billing (cards, Apple Pay, and Google Pay where available).',
       ],
     },
     {
