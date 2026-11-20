@@ -42,6 +42,10 @@ export function normalizeDashboardPathname(pathname: string | null | undefined):
   return withoutQuery.endsWith('/') ? withoutQuery.slice(0, -1) : withoutQuery
 }
 
+export function isDashboardEventEditPath(pathname: string): boolean {
+  return /^\/dashboard\/events\/[^/]+\/edit$/.test(pathname)
+}
+
 export function isDashboardNavItemActive(
   pathname: string | null | undefined,
   href: DashboardNavRoute
@@ -53,7 +57,7 @@ export function isDashboardNavItemActive(
     case '/dashboard':
       return clean === '/dashboard'
     case '/dashboard/events':
-      return clean === '/dashboard/events'
+      return clean === '/dashboard/events' || isDashboardEventEditPath(clean)
     case '/dashboard/events/new':
       return clean === '/dashboard/events/new' || clean.startsWith('/dashboard/events/new/')
     case '/dashboard/billing':
@@ -261,6 +265,151 @@ export function validateCreateEventInput(
     maxPrice: input.isFree ? null : max,
     normalizedTicketUrl,
   }
+}
+
+export interface ValidateEditEventInput {
+  title: string
+  isFree: boolean
+  priceMin: string
+  priceMax: string
+  ticketUrl: string
+  /** Active Unlimited subscribers may change start/end; free/PAYG cannot. */
+  allowDateEdit?: boolean
+  startTime?: string
+  endTime?: string
+}
+
+export type ValidateEditEventResult =
+  | {
+      ok: true
+      titleText: string
+      minPrice: number
+      maxPrice: number | null
+      normalizedTicketUrl: string | null
+      startIso?: string
+      endIso?: string | null
+    }
+  | {
+      ok: false
+      error: string
+    }
+
+/**
+ * Edit validation. Content is always editable.
+ * Dates are only accepted when `allowDateEdit` is true (Unlimited subscription).
+ */
+export function validateEditEventInput(
+  input: ValidateEditEventInput
+): ValidateEditEventResult {
+  const titleText = input.title.trim()
+  if (!titleText) {
+    return {
+      ok: false,
+      error: 'Add an event title.',
+    }
+  }
+
+  const min = input.isFree ? 0 : Number(input.priceMin)
+  const hasPriceMin = input.isFree || input.priceMin.trim() !== ''
+  const max = input.priceMax.trim() ? Number(input.priceMax) : null
+
+  if (!input.isFree && (!hasPriceMin || !Number.isFinite(min) || min < 0)) {
+    return {
+      ok: false,
+      error: 'Enter a ticket price, or mark the event as free.',
+    }
+  }
+  if (!input.isFree && max != null && (!Number.isFinite(max) || max < min)) {
+    return {
+      ok: false,
+      error: 'The top price has to be at least the starting price.',
+    }
+  }
+
+  const rawTicketUrl = input.ticketUrl.trim()
+  let normalizedTicketUrl: string | null = null
+  if (rawTicketUrl) {
+    const safeUrl = safeExternalUrl(rawTicketUrl)
+    if (!safeUrl) {
+      return {
+        ok: false,
+        error: 'Enter a valid http:// or https:// ticket link, or leave it blank.',
+      }
+    }
+    normalizedTicketUrl = safeUrl
+  }
+
+  if (!input.allowDateEdit) {
+    return {
+      ok: true,
+      titleText,
+      minPrice: min,
+      maxPrice: input.isFree ? null : max,
+      normalizedTicketUrl,
+    }
+  }
+
+  const startRaw = input.startTime?.trim() ?? ''
+  if (!startRaw) {
+    return {
+      ok: false,
+      error: 'Add a start time.',
+    }
+  }
+
+  const start = new Date(startRaw)
+  const endRaw = input.endTime?.trim() ?? ''
+  const end = endRaw ? new Date(endRaw) : null
+  if (Number.isNaN(start.getTime()) || (end && Number.isNaN(end.getTime()))) {
+    return {
+      ok: false,
+      error: 'Enter a valid start and end time.',
+    }
+  }
+  if (end && end <= start) {
+    return {
+      ok: false,
+      error: 'The end time has to be after the start time.',
+    }
+  }
+
+  return {
+    ok: true,
+    titleText,
+    minPrice: min,
+    maxPrice: input.isFree ? null : max,
+    normalizedTicketUrl,
+    startIso: start.toISOString(),
+    endIso: end ? end.toISOString() : null,
+  }
+}
+
+/** Format a timestamptz ISO string as `datetime-local` wall clock in Europe/Dublin. */
+export function toDublinDatetimeLocalValue(iso: string | null | undefined): string {
+  if (!iso?.trim()) return ''
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Dublin',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date)
+
+  const get = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value ?? ''
+
+  const year = get('year')
+  const month = get('month')
+  const day = get('day')
+  const hour = get('hour')
+  const minute = get('minute')
+  if (!year || !month || !day || !hour || !minute) return ''
+  return `${year}-${month}-${day}T${hour}:${minute}`
 }
 
 export function isVenueProfileComplete(venue: {

@@ -153,6 +153,11 @@ export default async function BillingPage({
                 PAYG publishes refund automatically if you unpublish or delete within 24 hours and
                 before the event starts.
               </li>
+              <li className="flex items-start gap-2">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                New PAYG checkouts create a Stripe invoice so they appear under Manage subscription
+                → invoice history. Older one-time charges without invoices will not show there.
+              </li>
             </ul>
 
             <div className="flex flex-wrap gap-3 pt-2">

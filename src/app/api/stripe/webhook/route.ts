@@ -50,11 +50,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid signature' }, { status: 400 })
   }
 
-  const recorded = await recordWebhookEvent(event.id, event.type)
-  if (recorded.duplicate) {
-    return NextResponse.json({ received: true, duplicate: true })
-  }
-
+  // Fulfill first, then record. Recording before fulfill made Stripe retries no-op after a
+  // partial failure (row inserted, publish never applied).
   try {
     switch (event.type) {
       case 'checkout.session.completed':
@@ -130,5 +127,6 @@ export async function POST(request: NextRequest) {
     )
   }
 
-  return NextResponse.json({ received: true })
+  const recorded = await recordWebhookEvent(event.id, event.type)
+  return NextResponse.json({ received: true, duplicate: recorded.duplicate })
 }

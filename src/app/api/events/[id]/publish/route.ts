@@ -4,6 +4,7 @@ import {
   createPaygCheckoutSession,
   loadEventForOwner,
   publishEventWithEntitlement,
+  recoverPaidPaygCheckout,
 } from '@/lib/billing-ops'
 
 export async function POST(
@@ -21,13 +22,35 @@ export async function POST(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const owned = await loadEventForOwner(supabase, user.id, eventId)
+    let owned = await loadEventForOwner(supabase, user.id, eventId)
     if (!owned) {
       return NextResponse.json({ error: 'Event not found' }, { status: 404 })
     }
 
     const body = (await request.json().catch(() => ({}))) as {
       startCheckout?: boolean
+    }
+
+    // If Stripe already charged PAYG but webhook missed, publish before showing paywall again.
+    if (!owned.event.is_published && owned.event.stripe_checkout_session_id) {
+      try {
+        const recovery = await recoverPaidPaygCheckout({ event: owned.event })
+        if (recovery.recovered) {
+          const refreshed = await loadEventForOwner(supabase, user.id, eventId)
+          if (refreshed?.event.is_published) {
+            return NextResponse.json({
+              status: 'published',
+              billingKind: 'payg',
+              recovered: true,
+            })
+          }
+          if (refreshed) {
+            owned = refreshed
+          }
+        }
+      } catch (recoveryError) {
+        console.error('PAYG recovery before publish failed:', recoveryError)
+      }
     }
 
     const result = await publishEventWithEntitlement({

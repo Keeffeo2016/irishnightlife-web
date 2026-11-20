@@ -3,6 +3,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { CheckCircle, MapPin, Users, TrendingUp } from 'lucide-react'
 import { PageHero, HeroAccent } from '@/components/layout/PageHero'
+import { VenueFaq } from '@/components/venues/VenueFaq'
+import { LEGAL_CONTROLLER } from '@/content/legal/types'
 
 export default function ForVenuesPage() {
   return (
@@ -232,16 +234,18 @@ export default function ForVenuesPage() {
                     Priority support
                   </li>
                 </ul>
-                <Link href="/contact">
+                <a href={`mailto:${LEGAL_CONTROLLER.email}?subject=Enterprise%20enquiry`}>
                   <Button variant="brand-outline" className="w-full">
                     Contact Sales
                   </Button>
-                </Link>
+                </a>
               </CardContent>
             </Card>
           </div>
         </div>
       </section>
+
+      <VenueFaq />
 
       {/* CTA Section */}
       <section className="py-16 bg-gradient-to-br from-night via-night-soft to-forest text-white">

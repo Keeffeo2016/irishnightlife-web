@@ -28,6 +28,7 @@ function LoginForm() {
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(searchParams.get('error'))
+  const resetDone = searchParams.get('reset') === '1'
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -72,7 +73,12 @@ function LoginForm() {
           <p className="text-muted-foreground">Sign in to your IrishNightlife account</p>
         </CardHeader>
         <CardContent>
-          {/* Error Message */}
+          {resetDone && !error && (
+            <div className="mb-4 p-4 bg-primary/10 border border-primary/30 rounded-lg">
+              <p className="text-foreground text-sm">Password updated. Sign in with your new password.</p>
+            </div>
+          )}
+
           {error && (
             <div className="mb-4 p-4 bg-destructive/10 border border-destructive/40 rounded-lg">
               <p className="text-destructive text-sm">{error}</p>
@@ -133,9 +139,12 @@ function LoginForm() {
                 <input type="checkbox" className="rounded border-border" />
                 Remember me
               </label>
-              <span className="text-sm text-muted-foreground/80">
-                Password reset is not available yet
-              </span>
+              <Link
+                href="/auth/forgot-password"
+                className="text-sm text-primary hover:underline font-medium"
+              >
+                Forgot password?
+              </Link>
             </div>
             <Button 
               type="submit"

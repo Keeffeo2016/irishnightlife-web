@@ -9,6 +9,7 @@ import {
   PAYG_PRICE_EUR,
   UNLIMITED_PRICE_EUR,
   billingPlanHref,
+  paygCheckoutSuccessPath,
 } from './billing.ts'
 
 describe('billing entitlement', () => {
@@ -137,6 +138,13 @@ describe('billing plan deep links', () => {
     assert.equal(
       billingPlanHref('payg', 'evt-1'),
       '/dashboard/billing?plan=payg&eventId=evt-1'
+    )
+  })
+
+  it('includes Stripe session placeholder on PAYG success path', () => {
+    assert.equal(
+      paygCheckoutSuccessPath('evt-1'),
+      '/dashboard/events?billing=payg_success&event=evt-1&session_id={CHECKOUT_SESSION_ID}'
     )
   })
 })

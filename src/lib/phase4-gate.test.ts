@@ -19,9 +19,11 @@ import {
   DASHBOARD_GENERIC_UPLOAD_ERROR,
   DASHBOARD_NAV_ITEMS,
   formatDashboardDateTime,
+  isDashboardEventEditPath,
   isDashboardNavItemActive,
   isVenueProfileComplete,
   validateCreateEventInput,
+  validateEditEventInput,
   validateVenueProfileInput,
 } from './dashboard-validation.ts'
 import { pathAfterSignIn, safeNextPath } from './auth/redirect.ts'
@@ -403,6 +405,8 @@ test('mobile navigation visibility rules hide dashboard, admin, and auth routes'
   assert.equal(shouldShowMobileNav('/admin/users'), false)
   assert.equal(shouldShowMobileNav('/auth/login'), false)
   assert.equal(shouldShowMobileNav('/auth/signup'), false)
+  assert.equal(shouldShowMobileNav('/auth/forgot-password'), false)
+  assert.equal(shouldShowMobileNav('/auth/reset-password'), false)
   assert.equal(shouldShowMobileNav('/auth/complete-venue'), false)
   assert.equal(shouldShowMobileNav('/auth/callback'), false)
 })
@@ -459,6 +463,19 @@ test('dashboard navigation items and active route matching distinguish /dashboar
   assert.equal(
     isDashboardNavItemActive('/dashboard/events/new?venue=123', '/dashboard/events/new'),
     true
+  )
+  assert.equal(
+    isDashboardEventEditPath('/dashboard/events/abc-123/edit'),
+    true
+  )
+  assert.equal(isDashboardEventEditPath('/dashboard/events/new'), false)
+  assert.equal(
+    isDashboardNavItemActive('/dashboard/events/abc-123/edit', '/dashboard/events'),
+    true
+  )
+  assert.equal(
+    isDashboardNavItemActive('/dashboard/events/abc-123/edit', '/dashboard/events/new'),
+    false
   )
 
   assert.equal(isDashboardNavItemActive('/dashboard/billing', '/dashboard/billing'), true)
@@ -644,6 +661,120 @@ test('validateCreateEventInput enforces template, time, pricing, ticket URL, and
   assert.ok(DASHBOARD_GENERIC_UPLOAD_ERROR.length > 0)
 })
 
+test('validateEditEventInput allows content changes without date fields', () => {
+  const validBase = {
+    title: ' Friday Trad Session ',
+    isFree: false,
+    priceMin: '10',
+    priceMax: '15',
+    ticketUrl: 'https://tickets.example.ie/trad',
+  }
+
+  const validResult = validateEditEventInput(validBase)
+  assert.equal(validResult.ok, true)
+  if (validResult.ok) {
+    assert.equal(validResult.titleText, 'Friday Trad Session')
+    assert.equal(validResult.minPrice, 10)
+    assert.equal(validResult.maxPrice, 15)
+    assert.equal(validResult.normalizedTicketUrl, 'https://tickets.example.ie/trad')
+    assert.equal('startIso' in validResult, false)
+    assert.equal('endIso' in validResult, false)
+  }
+
+  assert.deepEqual(validateEditEventInput({ ...validBase, title: '  ' }), {
+    ok: false,
+    error: 'Add an event title.',
+  })
+
+  assert.deepEqual(
+    validateEditEventInput({
+      ...validBase,
+      isFree: false,
+      priceMin: '',
+    }),
+    {
+      ok: false,
+      error: 'Enter a ticket price, or mark the event as free.',
+    }
+  )
+
+  assert.deepEqual(
+    validateEditEventInput({
+      ...validBase,
+      ticketUrl: 'javascript:alert(1)',
+    }),
+    {
+      ok: false,
+      error: 'Enter a valid http:// or https:// ticket link, or leave it blank.',
+    }
+  )
+
+  const freeResult = validateEditEventInput({
+    ...validBase,
+    isFree: true,
+    priceMin: '',
+    priceMax: '99',
+    ticketUrl: '   ',
+  })
+  assert.equal(freeResult.ok, true)
+  if (freeResult.ok) {
+    assert.equal(freeResult.minPrice, 0)
+    assert.equal(freeResult.maxPrice, null)
+    assert.equal(freeResult.normalizedTicketUrl, null)
+  }
+
+  // Without Unlimited, date fields in the payload are ignored
+  const ignoredDates = validateEditEventInput({
+    ...validBase,
+    allowDateEdit: false,
+    startTime: '2026-11-01T20:00',
+    endTime: '2026-11-01T23:00',
+  })
+  assert.equal(ignoredDates.ok, true)
+  if (ignoredDates.ok) {
+    assert.equal('startIso' in ignoredDates, false)
+  }
+
+  // Unlimited may change dates
+  const withDates = validateEditEventInput({
+    ...validBase,
+    allowDateEdit: true,
+    startTime: '2026-11-01T20:00:00.000Z',
+    endTime: '2026-11-01T23:00:00.000Z',
+  })
+  assert.equal(withDates.ok, true)
+  if (withDates.ok) {
+    assert.equal(withDates.startIso, '2026-11-01T20:00:00.000Z')
+    assert.equal(withDates.endIso, '2026-11-01T23:00:00.000Z')
+  }
+
+  assert.deepEqual(
+    validateEditEventInput({
+      ...validBase,
+      allowDateEdit: true,
+      startTime: '',
+      endTime: '',
+    }),
+    {
+      ok: false,
+      error: 'Add a start time.',
+    }
+  )
+
+  assert.deepEqual(
+    validateEditEventInput({
+      ...validBase,
+      allowDateEdit: true,
+      startTime: '2026-11-01T20:00:00.000Z',
+      endTime: '2026-11-01T19:00:00.000Z',
+    }),
+    {
+      ok: false,
+      error: 'The end time has to be after the start time.',
+    }
+  )
+})
+
 test('validateVenueProfileInput and isVenueProfileComplete validate venue profile fields', () => {
   assert.deepEqual(
     validateVenueProfileInput({
@@ -699,6 +830,8 @@ test('dashboard and admin next paths stay on-site and venue owners always land o
   assert.equal(pathAfterSignIn('venue_owner', '/dashboard/events'), '/dashboard')
   assert.equal(pathAfterSignIn('consumer', '/dashboard'), '/dashboard')
   assert.equal(pathAfterSignIn('admin', '/dashboard'), '/dashboard')
+  assert.equal(pathAfterSignIn('venue_owner', '/auth/reset-password'), '/auth/reset-password')
+  assert.equal(pathAfterSignIn('consumer', '/auth/reset-password'), '/auth/reset-password')
 })
 
 

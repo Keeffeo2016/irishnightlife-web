@@ -28,6 +28,8 @@ export const PUBLIC_PATHS = [
   '/cookies',
   '/auth/login',
   '/auth/signup',
+  '/auth/forgot-password',
+  '/auth/reset-password',
   '/auth/callback',
 ]
 

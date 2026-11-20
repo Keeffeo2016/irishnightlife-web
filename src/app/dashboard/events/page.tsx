@@ -8,10 +8,12 @@ import {
   FileText,
   Heart,
   MousePointerClick,
+  Pencil,
   PlusCircle,
   Sparkles,
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
+import { loadEventForOwner, recoverPaidPaygCheckout } from '@/lib/billing-ops'
 import {
   formatEventAnalyticsStrip,
   resolveEventAnalyticsStrip,
@@ -57,13 +59,78 @@ async function getCurrentIsoTimestamp(): Promise<string> {
   return new Date().toISOString()
 }
 
-export default async function VenueEventsPage() {
-  const { venues } = await getVenueDashboard('/dashboard/events')
+export default async function VenueEventsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    billing?: string
+    event?: string
+    session_id?: string
+  }>
+}) {
+  const { user, venues } = await getVenueDashboard('/dashboard/events')
   const supabase = await createClient()
   const venueList = venues
   const approvedVenues = venueList.filter((venue) => venue.is_verified)
   const venueIds = venueList.map((venue) => venue.id)
   const venueNames = new Map(venueList.map((venue) => [venue.id, venue.name]))
+  const params = await searchParams
+
+  let billingBanner:
+    | { tone: 'success' | 'muted' | 'error'; message: string }
+    | null = null
+
+  if (params.billing === 'cancelled') {
+    billingBanner = {
+      tone: 'muted',
+      message: 'Checkout was cancelled. No charge was made and the event stayed a draft.',
+    }
+  } else if (params.billing === 'payg_success') {
+    const eventId = params.event?.trim()
+    if (eventId) {
+      try {
+        const owned = await loadEventForOwner(supabase, user.id, eventId)
+        if (!owned) {
+          billingBanner = {
+            tone: 'error',
+            message: 'Payment received, but that event could not be found on this account.',
+          }
+        } else if (owned.event.is_published) {
+          billingBanner = {
+            tone: 'success',
+            message: `"${owned.event.title}" is published. Thanks for your payment.`,
+          }
+        } else {
+          const recovery = await recoverPaidPaygCheckout({
+            event: owned.event,
+            sessionId: params.session_id,
+          })
+          billingBanner = recovery.recovered
+            ? {
+                tone: 'success',
+                message: `"${owned.event.title}" is now published.`,
+              }
+            : {
+                tone: 'error',
+                message:
+                  'Payment may still be confirming. Refresh this page in a moment, or tap Publish on the draft — we will apply a completed PAYG payment automatically.',
+              }
+        }
+      } catch (error) {
+        console.error('PAYG success reconcile failed:', error)
+        billingBanner = {
+          tone: 'error',
+          message:
+            'Payment went through, but we could not confirm publish yet. Tap Publish on the draft to retry, or contact support with your Stripe receipt.',
+        }
+      }
+    } else {
+      billingBanner = {
+        tone: 'success',
+        message: 'Payment received. If an event is still a draft, tap Publish to finish.',
+      }
+    }
+  }
 
   const [eventsResult, nowIso] = await Promise.all([
     venueIds.length > 0
@@ -109,6 +176,22 @@ export default async function VenueEventsPage() {
       }
     >
       <div className="space-y-6">
+        {billingBanner ? (
+          <div
+            role={billingBanner.tone === 'error' ? 'alert' : 'status'}
+            className={cn(
+              'rounded-xl border p-4 text-sm',
+              billingBanner.tone === 'success' &&
+                'border-shamrock/40 bg-shamrock/10 text-foreground',
+              billingBanner.tone === 'muted' &&
+                'border-border bg-card/50 text-muted-foreground',
+              billingBanner.tone === 'error' &&
+                'border-red-500/40 bg-red-500/10 text-red-200'
+            )}
+          >
+            {billingBanner.message}
+          </div>
+        ) : null}
         {eventsLoadFailed ? (
           <div
             role="alert"
@@ -352,16 +435,28 @@ function EventList({
 
             <div className="flex shrink-0 flex-col items-stretch gap-2 sm:items-end">
               <EventBillingActions eventId={event.id} isPublished={event.is_published} />
-              <Link
-                href={`/events/${event.slug}`}
-                className={cn(
-                  buttonVariants({ variant: 'brand-outline', size: 'sm' }),
-                  'gap-1.5 text-xs'
-                )}
-              >
-                <span>View event page</span>
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-              </Link>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <Link
+                  href={`/dashboard/events/${event.id}/edit`}
+                  className={cn(
+                    buttonVariants({ variant: 'brand-outline', size: 'sm' }),
+                    'gap-1.5 text-xs'
+                  )}
+                >
+                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Edit</span>
+                </Link>
+                <Link
+                  href={`/events/${event.slug}`}
+                  className={cn(
+                    buttonVariants({ variant: 'brand-outline', size: 'sm' }),
+                    'gap-1.5 text-xs'
+                  )}
+                >
+                  <span>View event page</span>
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </div>
             </div>
           </li>
         )

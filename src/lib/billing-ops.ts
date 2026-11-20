@@ -6,6 +6,7 @@ import {
   getDublinMonthBounds,
   isPaygRefundEligible,
   mapStripeSubscriptionStatus,
+  paygCheckoutSuccessPath,
   type EventBillingState,
   type VenueBillingState,
 } from '@/lib/billing'
@@ -161,7 +162,9 @@ export async function createPaygCheckoutSession(params: {
     customer: customerId,
     client_reference_id: params.venue.id,
     line_items: [{ price: getStripePricePayg(), quantity: 1 }],
-    success_url: `${appUrl}/dashboard/events?billing=payg_success&event=${params.event.id}`,
+    // invoice_creation makes one-time PAYG charges appear in Customer Portal invoice history
+    invoice_creation: { enabled: true },
+    success_url: `${appUrl}${paygCheckoutSuccessPath(params.event.id)}`,
     cancel_url: `${appUrl}/dashboard/events?billing=cancelled&event=${params.event.id}`,
     metadata: {
       purpose: 'payg_publish',
@@ -306,7 +309,31 @@ export async function fulfillPaygCheckout(session: Stripe.Checkout.Session) {
       ? session.payment_intent
       : session.payment_intent?.id ?? null
 
-  const paidAt = new Date().toISOString()
+  const { data: existing, error: loadError } = await admin
+    .from('events')
+    .select(
+      'id, venue_id, is_published, billing_kind, stripe_checkout_session_id, stripe_payment_intent_id, payg_paid_at'
+    )
+    .eq('id', eventId)
+    .eq('venue_id', venueId)
+    .maybeSingle()
+
+  if (loadError) {
+    throw new Error(loadError.message)
+  }
+  if (!existing) return
+
+  const alreadyFulfilled =
+    existing.is_published &&
+    existing.billing_kind === 'payg' &&
+    (existing.stripe_checkout_session_id === session.id ||
+      (paymentIntentId != null && existing.stripe_payment_intent_id === paymentIntentId))
+
+  if (alreadyFulfilled) {
+    return
+  }
+
+  const paidAt = existing.payg_paid_at ?? new Date().toISOString()
   const { error } = await admin
     .from('events')
     .update({
@@ -334,6 +361,58 @@ export async function fulfillPaygCheckout(session: Stripe.Checkout.Session) {
         : {}),
     })
     .eq('id', venueId)
+}
+
+/**
+ * Publish a draft when Stripe already collected PAYG but the webhook never applied it.
+ * Safe to call from success redirects and from Publish retries.
+ */
+export async function recoverPaidPaygCheckout(params: {
+  event: EventBillingState
+  sessionId?: string | null
+}): Promise<{ recovered: boolean; sessionId?: string }> {
+  if (params.event.is_published && params.event.billing_kind === 'payg') {
+    return { recovered: false }
+  }
+
+  const sessionId = params.sessionId?.trim() || params.event.stripe_checkout_session_id
+  if (!sessionId) {
+    return { recovered: false }
+  }
+
+  const stripe = getStripe()
+  const session = await stripe.checkout.sessions.retrieve(sessionId)
+
+  if (session.payment_status === 'unpaid') {
+    return { recovered: false }
+  }
+
+  const metaEventId = session.metadata?.event_id
+  const metaVenueId = session.metadata?.venue_id
+  const metaPurpose = session.metadata?.purpose
+
+  if (metaEventId && metaEventId !== params.event.id) {
+    return { recovered: false }
+  }
+  if (metaVenueId && metaVenueId !== params.event.venue_id) {
+    return { recovered: false }
+  }
+  if (metaPurpose && metaPurpose !== 'payg_publish') {
+    return { recovered: false }
+  }
+
+  const sessionForFulfill: Stripe.Checkout.Session = {
+    ...session,
+    metadata: {
+      ...(session.metadata ?? {}),
+      purpose: 'payg_publish',
+      event_id: params.event.id,
+      venue_id: params.event.venue_id,
+    },
+  }
+
+  await fulfillPaygCheckout(sessionForFulfill)
+  return { recovered: true, sessionId }
 }
 
 export async function fulfillSubscriptionCheckout(session: Stripe.Checkout.Session) {

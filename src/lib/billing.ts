@@ -14,6 +14,12 @@ export function billingPlanHref(
   return `/dashboard/billing?${params.toString()}`
 }
 
+/** Stripe success URL after PAYG Checkout; `{CHECKOUT_SESSION_ID}` is substituted by Stripe. */
+export function paygCheckoutSuccessPath(eventId: string): string {
+  // Keep `{CHECKOUT_SESSION_ID}` unencoded — Stripe replaces that literal token.
+  return `/dashboard/events?billing=payg_success&event=${encodeURIComponent(eventId)}&session_id={CHECKOUT_SESSION_ID}`
+}
+
 export type SubscriptionTier = 'free' | 'payg' | 'unlimited'
 export type SubscriptionStatus = 'active' | 'past_due' | 'cancelled' | 'expired'
 export type BillingKind = 'free' | 'payg' | 'subscription'

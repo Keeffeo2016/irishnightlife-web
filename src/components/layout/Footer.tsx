@@ -42,6 +42,7 @@ export function Footer() {
             <h3 className="mb-3 font-semibold text-hotpink">For Venues</h3>
             <ul className="space-y-2 text-sm">
               <li><Link href="/for-venues" className="text-muted-foreground hover:text-hotpink">List Your Venue</Link></li>
+              <li><Link href="/for-venues#faq" className="text-muted-foreground hover:text-hotpink">Venue FAQ</Link></li>
               <li><Link href="/auth/signup" className="text-muted-foreground hover:text-hotpink">Create an account</Link></li>
               <li><Link href="/dashboard" className="text-muted-foreground hover:text-hotpink">Dashboard</Link></li>
             </ul>
