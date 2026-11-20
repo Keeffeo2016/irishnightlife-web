@@ -27,7 +27,7 @@ export const cookiesDocument: LegalDocument = {
     {
       heading: 'Session storage',
       paragraphs: [
-        'We use session storage to remember that a page view was already recorded for a path during the current browser session. This avoids counting the same page repeatedly while you navigate. The value is a simple flag (path only) and is cleared when you close the tab/window.',
+        'We use session storage to remember that a page view was already recorded for a path during the current browser session, and that an event outbound click (tickets or directions) was already recorded for that action. This avoids counting the same action repeatedly while you navigate. Values are simple flags (path or event action only) and are cleared when you close the tab/window.',
       ],
     },
     {
@@ -39,7 +39,7 @@ export const cookiesDocument: LegalDocument = {
     {
       heading: 'First-party analytics',
       paragraphs: [
-        'When you visit public pages, we may record the page path and a timestamp in our own database (page views). These records do not include your user id. We use them for product and venue insights. We do not currently use third-party advertising or analytics cookies (such as Google Analytics).',
+        'When you visit public pages, we may record the page path and a timestamp in our own database (page views). When you click Get tickets or Get directions on an event page, we may record that action with the event id and a timestamp. These records do not include your user id. We use them for product and venue insights. We do not currently use third-party advertising or analytics cookies (such as Google Analytics).',
       ],
     },
     {

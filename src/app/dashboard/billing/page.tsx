@@ -2,20 +2,25 @@ import Link from 'next/link'
 import { CheckCircle2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { getVenueDashboard } from '@/lib/venue-dashboard'
-import { FREE_EVENTS_PER_MONTH, hasActiveUnlimitedSubscription } from '@/lib/billing'
+import {
+  FREE_EVENTS_PER_MONTH,
+  PAYG_PRICE_EUR,
+  UNLIMITED_PRICE_EUR,
+  hasActiveUnlimitedSubscription,
+} from '@/lib/billing'
 import { getVenueQuotaSummary, loadOwnerVenue, requireAdminClient } from '@/lib/billing-ops'
 import { DashboardShell } from '@/components/dashboard/DashboardShell'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { ManageBillingButton, SubscribeButton } from './BillingActions'
+import { ManageBillingButton, PaygPublishButton, SubscribeButton } from './BillingActions'
 
 export const instant = false
 
 export default async function BillingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ billing?: string }>
+  searchParams: Promise<{ billing?: string; plan?: string; eventId?: string }>
 }) {
   const { user } = await getVenueDashboard('/dashboard/billing')
   const supabase = await createClient()
@@ -46,11 +51,26 @@ export default async function BillingPage({
 
   const unlimited = hasActiveUnlimitedSubscription(venue)
   const pastDue = venue.subscription_status === 'past_due'
+  const planIntent = params.plan === 'payg' || params.plan === 'subscription' ? params.plan : null
+  const eventId = params.eventId?.trim() || null
+
+  let paygEventTitle: string | null = null
+  if (eventId) {
+    const { data: draftEvent } = await supabase
+      .from('events')
+      .select('id, title, is_published, venue_id')
+      .eq('id', eventId)
+      .eq('venue_id', venue.id)
+      .maybeSingle()
+    if (draftEvent && !draftEvent.is_published) {
+      paygEventTitle = draftEvent.title
+    }
+  }
 
   return (
     <DashboardShell
       title="Billing"
-      subtitle="3 free published events per month, then PAYG or unlimited"
+      subtitle={`${FREE_EVENTS_PER_MONTH} free published events per month, then PAYG or unlimited`}
     >
       <div className="space-y-6">
         {params.billing === 'sub_success' ? (
@@ -61,6 +81,22 @@ export default async function BillingPage({
         {params.billing === 'cancelled' ? (
           <div className="rounded-xl border border-border bg-card/50 p-4 text-sm text-muted-foreground">
             Checkout was cancelled. No charge was made.
+          </div>
+        ) : null}
+        {planIntent ? (
+          <div className="rounded-xl border border-border bg-card/50 p-4 text-sm text-foreground">
+            {planIntent === 'payg' ? (
+              <>
+                You chose <span className="font-medium">pay-as-you-go</span> — one €{PAYG_PRICE_EUR}{' '}
+                charge for a single publish. No subscription is started unless you pick Unlimited
+                below.
+              </>
+            ) : (
+              <>
+                You chose <span className="font-medium">Unlimited subscription</span> — optional
+                monthly cover for unlimited publishes. You can stay on pay-as-you-go instead.
+              </>
+            )}
           </div>
         ) : null}
 
@@ -85,7 +121,9 @@ export default async function BillingPage({
                 </dd>
               </div>
               <div>
-                <dt className="text-sm text-muted-foreground">Free publishes ({quota.monthLabel || 'this month'})</dt>
+                <dt className="text-sm text-muted-foreground">
+                  Free publishes ({quota.monthLabel || 'this month'})
+                </dt>
                 <dd className="font-medium text-foreground">
                   {quota.freeUsed} of {FREE_EVENTS_PER_MONTH} used
                   {unlimited ? ' (unlimited covers extra publishes)' : ''}
@@ -93,14 +131,22 @@ export default async function BillingPage({
               </div>
               <div>
                 <dt className="text-sm text-muted-foreground">PAYG</dt>
-                <dd className="font-medium text-foreground">€9 per extra published event</dd>
+                <dd className="font-medium text-foreground">
+                  €{PAYG_PRICE_EUR} per extra published event
+                </dd>
               </div>
             </dl>
 
             <ul className="space-y-2 text-sm text-muted-foreground">
               <li className="flex items-start gap-2">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-                Drafts are free. Only publishing counts toward the monthly free allowance.
+                Free accounts get {FREE_EVENTS_PER_MONTH} published events each calendar month.
+                Drafts are free and do not count.
+              </li>
+              <li className="flex items-start gap-2">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                After that, choose pay-as-you-go for one event or Unlimited for the month — nothing
+                is charged until you confirm checkout in Stripe.
               </li>
               <li className="flex items-start gap-2">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
@@ -110,7 +156,6 @@ export default async function BillingPage({
             </ul>
 
             <div className="flex flex-wrap gap-3 pt-2">
-              {!unlimited ? <SubscribeButton /> : null}
               <ManageBillingButton disabled={!venue.stripe_customer_id} />
               <Link
                 href="/dashboard/events/new"
@@ -121,6 +166,98 @@ export default async function BillingPage({
             </div>
           </CardContent>
         </Card>
+
+        {!unlimited ? (
+          <section className="grid gap-4 md:grid-cols-2" aria-label="Publishing options">
+            <Card
+              className={cn(
+                'border-border bg-card',
+                planIntent === 'payg' && 'ring-2 ring-primary/50'
+              )}
+            >
+              <CardHeader>
+                <h2 className="text-lg font-semibold text-foreground">Pay as you go</h2>
+                <p className="text-sm text-muted-foreground">
+                  €{PAYG_PRICE_EUR} only when you publish an extra event. No monthly fee.
+                </p>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <ul className="space-y-2 text-sm text-muted-foreground">
+                  <li className="flex items-start gap-2">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
+                    Best if you only need one or two extras this month
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
+                    Does not enrol you in Unlimited
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
+                    24-hour refund window before the event starts
+                  </li>
+                </ul>
+                {paygEventTitle && eventId ? (
+                  <div className="space-y-2">
+                    <p className="text-sm text-foreground">
+                      Draft ready: <span className="font-medium">{paygEventTitle}</span>
+                    </p>
+                    <PaygPublishButton eventId={eventId} />
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <p className="text-sm text-muted-foreground">
+                      Open a draft event and choose Publish, or create one first — Billing will offer
+                      the €{PAYG_PRICE_EUR} checkout for that event.
+                    </p>
+                    <Link
+                      href="/dashboard/events"
+                      className={cn(buttonVariants({ variant: 'brand-outline' }))}
+                    >
+                      Go to my events
+                    </Link>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card
+              className={cn(
+                'border-border bg-card',
+                planIntent === 'subscription' && 'ring-2 ring-primary/50'
+              )}
+            >
+              <CardHeader>
+                <h2 className="text-lg font-semibold text-foreground">Unlimited subscription</h2>
+                <p className="text-sm text-muted-foreground">
+                  €{UNLIMITED_PRICE_EUR}/month for unlimited publishes while active.
+                </p>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <ul className="space-y-2 text-sm text-muted-foreground">
+                  <li className="flex items-start gap-2">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
+                    Unlimited published events for the venue
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
+                    Usually better value from the 4th publish onward
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
+                    Cancel anytime in the Stripe customer portal
+                  </li>
+                </ul>
+                <SubscribeButton />
+                {eventId && paygEventTitle ? (
+                  <p className="text-xs text-muted-foreground">
+                    After Unlimited is active, return to your draft and publish it at no extra
+                    charge.
+                  </p>
+                ) : null}
+              </CardContent>
+            </Card>
+          </section>
+        ) : null}
       </div>
     </DashboardShell>
   )

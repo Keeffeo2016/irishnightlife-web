@@ -10,6 +10,7 @@ import { plannerPlanHref, preservePlannerOrigin } from '@/lib/planner'
 import { FallbackArt } from '@/components/FallbackArt'
 import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
+import { TrackedExternalLink } from '@/components/analytics/TrackedExternalLink'
 import { FavoriteButton } from '@/components/FavoriteButton'
 import { ShareEventButtons } from '@/components/ShareEventButtons'
 import { EventCard, eventTypeLabel, formatEventPrice, formatEventTime, type EventCardEvent } from '@/components/EventCard'
@@ -444,16 +445,16 @@ export default async function EventPage({ params, searchParams }: EventPageProps
               </div>
             ) : null}
             {directions ? (
-              <a
+              <TrackedExternalLink
                 href={directions}
-                target="_blank"
-                rel="noopener noreferrer"
+                eventId={event.id}
+                action="directions"
                 className={cn(buttonVariants({ variant: 'outline' }), 'mt-4 inline-flex min-h-11 gap-2')}
               >
                 Get directions
                 <ExternalLink className="h-4 w-4" aria-hidden="true" />
                 <span className="sr-only">Opens OpenStreetMap in a new tab</span>
-              </a>
+              </TrackedExternalLink>
             ) : null}
           </section>
 
@@ -483,16 +484,16 @@ export default async function EventPage({ params, searchParams }: EventPageProps
             )}
             {ticketUrl ? (
               <>
-                <a
+                <TrackedExternalLink
                   href={ticketUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  eventId={event.id}
+                  action="ticket"
                   className={cn(buttonVariants({ variant: 'brand' }), 'inline-flex min-h-11 w-full gap-2')}
                 >
                   Get tickets
                   <ExternalLink className="h-4 w-4" aria-hidden="true" />
                   <span className="sr-only">Opens the ticket provider in a new tab</span>
-                </a>
+                </TrackedExternalLink>
                 <p className="text-sm text-muted-foreground">
                   Booking happens on the ticket provider’s site, outside IrishNightlife.
                 </p>
@@ -513,15 +514,15 @@ export default async function EventPage({ params, searchParams }: EventPageProps
 
       {ticketUrl ? (
         <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-border bg-night/95 px-4 py-3 backdrop-blur md:hidden">
-          <a
+          <TrackedExternalLink
             href={ticketUrl}
-            target="_blank"
-            rel="noopener noreferrer"
+            eventId={event.id}
+            action="ticket"
             className={cn(buttonVariants({ variant: 'brand' }), 'inline-flex min-h-11 w-full gap-2')}
           >
             Get tickets
             <ExternalLink className="h-4 w-4" aria-hidden="true" />
-          </a>
+          </TrackedExternalLink>
           <p className="mt-1 text-center text-xs text-muted-foreground">Booked on the ticket provider’s site</p>
         </div>
       ) : null}

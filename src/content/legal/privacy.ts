@@ -29,14 +29,14 @@ export const privacyDocument: LegalDocument = {
         'Venue business data: venue name, street address, Eircode, city, county, description, photos, and optional contact details you choose to publish.',
         'Favourites: venues or events you save to your profile.',
         'Planner preferences: choices you make in the Tonight Planner (for example occasion, vibe, or budget). These are used to generate a plan and may appear in the page URL; checklist progress may be stored in your browser’s local storage.',
-        'Usage analytics (first-party): page path and timestamp only, stored in our database to understand which public pages are viewed. We do not attach a user id to these records.',
+        'Usage analytics (first-party): page path and timestamp only, stored in our database to understand which public pages are viewed. We may also record anonymous outbound clicks on event pages (for example Get tickets or Get directions), as event id, action type, and timestamp only. We do not attach a user id to these records.',
         'Technical data: authentication session cookies required to keep you signed in.',
       ],
     },
     {
       heading: 'Why we process data (lawful bases)',
       paragraphs: [
-        'We process personal data where necessary to provide the service you request (contract), where we have a legitimate interest in operating and improving a nightlife discovery platform, or where we need to meet legal obligations. Account creation and venue listing are processed to deliver those features. First-party page-view counts support product and venue insights without identifying individual visitors in those records.',
+        'We process personal data where necessary to provide the service you request (contract), where we have a legitimate interest in operating and improving a nightlife discovery platform, or where we need to meet legal obligations. Account creation and venue listing are processed to deliver those features. First-party page-view and event-click counts support product and venue insights without identifying individual visitors in those records. Venue owners may also see how many people favourited their events, as aggregate counts only.',
       ],
     },
     {
@@ -47,7 +47,7 @@ export const privacyDocument: LegalDocument = {
         'Publish and moderate venue and event listings (venue listings may remain hidden until approved).',
         'Show saved favourites on your profile.',
         'Operate the planner and related maps.',
-        'Provide aggregated page-view insights to venue owners and admins.',
+        'Provide aggregated page-view, event-save, and event-click insights to venue owners and admins.',
         'Secure the service and prevent abuse.',
       ],
     },
@@ -77,13 +77,13 @@ export const privacyDocument: LegalDocument = {
     {
       heading: 'Cookies and similar technologies',
       paragraphs: [
-        'We use authentication cookies that are necessary to keep you signed in, session storage to avoid double-counting a page view in a single browser session, and local storage for planner checklist state. See our Cookie Notice for details.',
+        'We use authentication cookies that are necessary to keep you signed in, session storage to avoid double-counting a page view or event outbound click in a single browser session, and local storage for planner checklist state. See our Cookie Notice for details.',
       ],
     },
     {
       heading: 'Retention',
       paragraphs: [
-        'We keep account and venue data while your account remains active and as needed to operate the service. You may ask us to delete your account data (subject to legal retention needs, for example dispute or security logs). Page-view records are aggregated analytics and are retained for product reporting. Browser local storage remains on your device until you clear it.',
+        'We keep account and venue data while your account remains active and as needed to operate the service. You may ask us to delete your account data (subject to legal retention needs, for example dispute or security logs). Page-view and event-click records are aggregated analytics and are retained for product reporting. Browser local storage remains on your device until you clear it.',
       ],
     },
     {

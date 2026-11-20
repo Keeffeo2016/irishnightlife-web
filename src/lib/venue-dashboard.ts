@@ -71,3 +71,55 @@ export async function getOwnerViewCounts(supabase: SupabaseClient, paths: string
 
   return counts
 }
+
+export async function getOwnerEventSaveCounts(supabase: SupabaseClient, eventIds: string[]) {
+  const counts = new Map<string, number>()
+  if (eventIds.length === 0) return counts
+
+  const { data, error } = await supabase.rpc('owner_event_save_counts', {
+    event_ids: eventIds.slice(0, 500),
+  })
+
+  if (error || !Array.isArray(data)) return counts
+
+  for (const row of data) {
+    if (!row || typeof row !== 'object') continue
+    const eventId = 'event_id' in row && typeof row.event_id === 'string' ? row.event_id : null
+    const saves = 'saves' in row ? Number(row.saves) : Number.NaN
+    if (eventId && Number.isFinite(saves)) counts.set(eventId, saves)
+  }
+
+  return counts
+}
+
+export type OwnerEventClickCounts = {
+  ticket: Map<string, number>
+  directions: Map<string, number>
+}
+
+export async function getOwnerEventClickCounts(
+  supabase: SupabaseClient,
+  eventIds: string[]
+): Promise<OwnerEventClickCounts> {
+  const ticket = new Map<string, number>()
+  const directions = new Map<string, number>()
+  if (eventIds.length === 0) return { ticket, directions }
+
+  const { data, error } = await supabase.rpc('owner_event_click_counts', {
+    event_ids: eventIds.slice(0, 500),
+  })
+
+  if (error || !Array.isArray(data)) return { ticket, directions }
+
+  for (const row of data) {
+    if (!row || typeof row !== 'object') continue
+    const eventId = 'event_id' in row && typeof row.event_id === 'string' ? row.event_id : null
+    const action = 'action' in row && typeof row.action === 'string' ? row.action : null
+    const clicks = 'clicks' in row ? Number(row.clicks) : Number.NaN
+    if (!eventId || !Number.isFinite(clicks)) continue
+    if (action === 'ticket') ticket.set(eventId, clicks)
+    else if (action === 'directions') directions.set(eventId, clicks)
+  }
+
+  return { ticket, directions }
+}

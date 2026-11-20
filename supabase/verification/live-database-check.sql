@@ -33,7 +33,8 @@ WHERE schemaname = 'public'
     'user_preferences', 
     'venue_reviews', 
     'live_updates', 
-    'page_views'
+    'page_views',
+    'event_clicks'
   )
 ORDER BY tablename;
 

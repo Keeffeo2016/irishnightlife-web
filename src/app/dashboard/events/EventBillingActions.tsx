@@ -3,7 +3,16 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
+import { PublishLimitDialog } from '@/components/billing/PublishLimitDialog'
 import { Button } from '@/components/ui/button'
+
+type PublishResponse = {
+  status?: string
+  checkoutUrl?: string
+  error?: string
+  freeUsed?: number
+  freeRemaining?: number
+}
 
 export function EventBillingActions({
   eventId,
@@ -15,6 +24,8 @@ export function EventBillingActions({
   const router = useRouter()
   const [loading, setLoading] = useState<'publish' | 'unpublish' | 'delete' | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [limitOpen, setLimitOpen] = useState(false)
+  const [freeUsed, setFreeUsed] = useState<number | undefined>(undefined)
 
   async function publish() {
     setLoading('publish')
@@ -23,16 +34,13 @@ export function EventBillingActions({
       const response = await fetch(`/api/events/${eventId}/publish`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ startCheckout: true }),
+        body: JSON.stringify({ startCheckout: false }),
       })
-      const data = (await response.json()) as {
-        status?: string
-        checkoutUrl?: string
-        error?: string
-      }
+      const data = (await response.json()) as PublishResponse
 
-      if (data.checkoutUrl) {
-        window.location.href = data.checkoutUrl
+      if (data.status === 'requires_payment' || data.status === 'past_due') {
+        setFreeUsed(data.freeUsed)
+        setLimitOpen(true)
         return
       }
 
@@ -133,6 +141,12 @@ export function EventBillingActions({
           {error}
         </p>
       ) : null}
+      <PublishLimitDialog
+        open={limitOpen}
+        onOpenChange={setLimitOpen}
+        eventId={eventId}
+        freeUsed={freeUsed}
+      />
     </div>
   )
 }

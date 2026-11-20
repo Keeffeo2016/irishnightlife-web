@@ -3,7 +3,6 @@
 import { useMemo, useRef, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import {
   AlertCircle,
   Building2,
@@ -30,6 +29,7 @@ import {
   venueTypeLabel,
 } from '@/lib/venue-profile'
 import type { DashboardVenue } from '@/lib/venue-dashboard'
+import { PublishLimitDialog } from '@/components/billing/PublishLimitDialog'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -44,7 +44,6 @@ export function CreateEventForm({
   venues: DashboardVenue[]
   initialVenueId?: string
 }) {
-  const router = useRouter()
   const startingId =
     venues.find((venue) => venue.id === initialVenueId)?.id ?? venues[0]?.id ?? ''
 
@@ -70,6 +69,9 @@ export function CreateEventForm({
   const [publish, setPublish] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [limitOpen, setLimitOpen] = useState(false)
+  const [limitEventId, setLimitEventId] = useState<string | null>(null)
+  const [limitFreeUsed, setLimitFreeUsed] = useState<number | undefined>(undefined)
   const submittingRef = useRef(false)
 
   function selectVenue(nextId: string) {
@@ -86,105 +88,117 @@ export function CreateEventForm({
     submittingRef.current = true
     setSaving(true)
     setError(null)
+    let leavingPage = false
 
-    const validation = validateCreateEventInput({
-      about,
-      venueType,
-      priceRange,
-      title,
-      startTime,
-      endTime,
-      isFree,
-      priceMin,
-      priceMax,
-      ticketUrl,
-      isVerified: venue.is_verified,
-    })
-
-    if (!validation.ok) {
-      submittingRef.current = false
-      setSaving(false)
-      setError(validation.error)
-      return
-    }
-
-    const supabase = createClient()
-    const { error: venueError } = await supabase
-      .from('venues')
-      .update({
-        description: validation.aboutText,
-        venue_type: venueType,
-        price_range: priceRange,
+    try {
+      const validation = validateCreateEventInput({
+        about,
+        venueType,
+        priceRange,
+        title,
+        startTime,
+        endTime,
+        isFree,
+        priceMin,
+        priceMax,
+        ticketUrl,
+        isVerified: venue.is_verified,
       })
-      .eq('id', venue.id)
 
-    if (venueError) {
-      submittingRef.current = false
-      setSaving(false)
-      setError(DASHBOARD_GENERIC_SAVE_ERROR)
-      return
-    }
+      if (!validation.ok) {
+        setError(validation.error)
+        return
+      }
 
-    const { data, error: eventError } = await supabase
-      .from('events')
-      .insert({
-        venue_id: venue.id,
-        title: validation.titleText,
-        slug: slugify(validation.titleText),
-        description: description.trim() || null,
-        event_type: eventType,
-        start_time: validation.startIso,
-        end_time: validation.endIso,
-        is_free: isFree,
-        price_min: validation.minPrice,
-        price_max: validation.maxPrice,
-        music_genre: genre.trim() || null,
-        ticket_url: validation.normalizedTicketUrl,
-        image_url: venue.images?.[0] ?? null,
-        is_published: false,
-      })
-      .select('id, slug')
-      .single()
+      const supabase = createClient()
+      const { error: venueError } = await supabase
+        .from('venues')
+        .update({
+          description: validation.aboutText,
+          venue_type: venueType,
+          price_range: priceRange,
+        })
+        .eq('id', venue.id)
 
-    if (eventError || !data) {
-      submittingRef.current = false
-      setSaving(false)
+      if (venueError) {
+        setError(DASHBOARD_GENERIC_SAVE_ERROR)
+        return
+      }
+
+      const { data, error: eventError } = await supabase
+        .from('events')
+        .insert({
+          venue_id: venue.id,
+          title: validation.titleText,
+          slug: slugify(validation.titleText),
+          description: description.trim() || null,
+          event_type: eventType,
+          start_time: validation.startIso,
+          end_time: validation.endIso,
+          is_free: isFree,
+          price_min: validation.minPrice,
+          price_max: validation.maxPrice,
+          music_genre: genre.trim() || null,
+          ticket_url: validation.normalizedTicketUrl,
+          image_url: venue.images?.[0] ?? null,
+          is_published: false,
+        })
+        .select('id, slug')
+        .single()
+
+      if (eventError || !data) {
+        setError(DASHBOARD_GENERIC_CREATE_ERROR)
+        return
+      }
+
+      if (publish) {
+        const publishResponse = await fetch(`/api/events/${data.id}/publish`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ startCheckout: false }),
+        })
+        const publishBody = (await publishResponse.json()) as {
+          status?: string
+          checkoutUrl?: string
+          error?: string
+          freeUsed?: number
+        }
+
+        if (
+          publishBody.status === 'requires_payment' ||
+          publishBody.status === 'past_due'
+        ) {
+          setLimitEventId(data.id)
+          setLimitFreeUsed(publishBody.freeUsed)
+          setLimitOpen(true)
+          setError(
+            'Event saved as a draft. Choose pay-as-you-go or Unlimited to publish this month.'
+          )
+          return
+        }
+
+        if (!publishResponse.ok || publishBody.status !== 'published') {
+          leavingPage = true
+          setError(
+            publishBody.error ||
+              'Event saved as a draft, but publishing needs payment or an active subscription. Open Billing to continue.'
+          )
+          window.location.assign('/dashboard/events')
+          return
+        }
+      }
+
+      leavingPage = true
+      // Hard navigate after create. Soft router.push + refresh can leave this
+      // form stuck on "Creating event…" while the destination is still loading.
+      window.location.assign(`/events/${data.slug}`)
+    } catch {
       setError(DASHBOARD_GENERIC_CREATE_ERROR)
-      return
+    } finally {
+      if (leavingPage) return
+      submittingRef.current = false
+      setSaving(false)
     }
-
-    if (publish) {
-      const publishResponse = await fetch(`/api/events/${data.id}/publish`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ startCheckout: true }),
-      })
-      const publishBody = (await publishResponse.json()) as {
-        status?: string
-        checkoutUrl?: string
-        error?: string
-      }
-
-      if (publishBody.checkoutUrl) {
-        window.location.href = publishBody.checkoutUrl
-        return
-      }
-
-      if (!publishResponse.ok || publishBody.status !== 'published') {
-        submittingRef.current = false
-        setSaving(false)
-        setError(
-          publishBody.error ||
-            'Event saved as a draft, but publishing needs payment or an active subscription. Open Billing to continue.'
-        )
-        router.push('/dashboard/events')
-        router.refresh()
-        return
-      }
-    }
-
-    router.push(`/events/${data.slug}`)
-    router.refresh()
   }
 
   if (!venue) return null
@@ -646,8 +660,8 @@ export function CreateEventForm({
         </label>
 
         <p className="text-xs text-muted-foreground">
-          Drafts are free and private. Publishing uses one of your 3 free slots this month, or
-          Checkout for €9 PAYG / Unlimited subscription when the free allowance is used. See{' '}
+          Drafts are free and private. Publishing uses one of your 3 free slots this month. After
+          that you can pay €9 per event or subscribe to Unlimited — you choose on Billing. See{' '}
           <Link href="/dashboard/billing" className="text-hotpink underline-offset-2 hover:underline">
             Billing
           </Link>
@@ -673,6 +687,15 @@ export function CreateEventForm({
           Cancel
         </Link>
       </div>
+
+      {limitEventId ? (
+        <PublishLimitDialog
+          open={limitOpen}
+          onOpenChange={setLimitOpen}
+          eventId={limitEventId}
+          freeUsed={limitFreeUsed}
+        />
+      ) : null}
     </form>
   )
 }

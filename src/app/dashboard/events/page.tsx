@@ -6,11 +6,22 @@ import {
   ExternalLink,
   Eye,
   FileText,
+  Heart,
+  MousePointerClick,
   PlusCircle,
   Sparkles,
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
-import { getOwnerViewCounts, getVenueDashboard } from '@/lib/venue-dashboard'
+import {
+  formatEventAnalyticsStrip,
+  resolveEventAnalyticsStrip,
+} from '@/lib/event-analytics'
+import {
+  getOwnerEventClickCounts,
+  getOwnerEventSaveCounts,
+  getOwnerViewCounts,
+  getVenueDashboard,
+} from '@/lib/venue-dashboard'
 import {
   computeDashboardEventMetrics,
   DASHBOARD_GENERIC_LOAD_ERROR,
@@ -39,6 +50,7 @@ interface VenueEventItem {
   is_free: boolean
   is_published: boolean
   venue_id: string
+  ticket_url: string | null
 }
 
 async function getCurrentIsoTimestamp(): Promise<string> {
@@ -58,7 +70,7 @@ export default async function VenueEventsPage() {
       ? supabase
           .from('events')
           .select(
-            'id, title, slug, event_type, start_time, end_time, price_min, price_max, is_free, is_published, venue_id'
+            'id, title, slug, event_type, start_time, end_time, price_min, price_max, is_free, is_published, venue_id, ticket_url'
           )
           .in('venue_id', venueIds)
           .order('start_time', { ascending: true })
@@ -70,10 +82,15 @@ export default async function VenueEventsPage() {
     venueIds.length > 0 && 'error' in eventsResult && Boolean(eventsResult.error)
   const events = eventsLoadFailed ? [] : ((eventsResult.data ?? []) as VenueEventItem[])
   const metrics = computeDashboardEventMetrics(events, nowIso)
-  const viewCounts = await getOwnerViewCounts(
-    supabase,
-    events.map((event) => `/events/${event.slug}`)
-  )
+  const eventIds = events.map((event) => event.id)
+  const [viewCounts, saveCounts, clickCounts] = await Promise.all([
+    getOwnerViewCounts(
+      supabase,
+      events.map((event) => `/events/${event.slug}`)
+    ),
+    getOwnerEventSaveCounts(supabase, eventIds),
+    getOwnerEventClickCounts(supabase, eventIds),
+  ])
 
   return (
     <DashboardShell
@@ -200,6 +217,8 @@ export default async function VenueEventsPage() {
                 events={metrics.upcoming}
                 venueNames={venueNames}
                 viewCounts={viewCounts}
+                saveCounts={saveCounts}
+                clickCounts={clickCounts}
               />
             )}
           </CardContent>
@@ -218,6 +237,8 @@ export default async function VenueEventsPage() {
                 events={metrics.earlier}
                 venueNames={venueNames}
                 viewCounts={viewCounts}
+                saveCounts={saveCounts}
+                clickCounts={clickCounts}
               />
             </CardContent>
           </Card>
@@ -231,17 +252,28 @@ function EventList({
   events,
   venueNames,
   viewCounts,
+  saveCounts,
+  clickCounts,
 }: {
   events: VenueEventItem[]
   venueNames: Map<string, string>
   viewCounts: Map<string, number>
+  saveCounts: Map<string, number>
+  clickCounts: Awaited<ReturnType<typeof getOwnerEventClickCounts>>
 }) {
   return (
     <ul className="divide-y divide-border">
       {events.map((event) => {
         const price = formatEventPrice(event)
-        const views = viewCounts.get(`/events/${event.slug}`) ?? 0
         const venueName = venueNames.get(event.venue_id) ?? 'Your venue'
+        const strip = resolveEventAnalyticsStrip({
+          views: viewCounts.get(`/events/${event.slug}`) ?? 0,
+          saves: saveCounts.get(event.id) ?? 0,
+          hasTicketUrl: Boolean(event.ticket_url?.trim()),
+          ticketClicks: clickCounts.ticket.get(event.id) ?? 0,
+          directionsClicks: clickCounts.directions.get(event.id) ?? 0,
+        })
+        const stripLabel = formatEventAnalyticsStrip(strip)
 
         return (
           <li
@@ -290,12 +322,32 @@ function EventList({
                     <span className="font-medium text-hotpink">{price}</span>
                   </>
                 ) : null}
-                <span>·</span>
-                <span className="inline-flex items-center gap-1">
-                  <Eye className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                  {views.toLocaleString('en-IE')} {views === 1 ? 'view' : 'views'}
-                </span>
               </div>
+
+              <p
+                className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"
+                aria-label={stripLabel}
+              >
+                <span className="inline-flex items-center gap-1">
+                  <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  {strip.views.toLocaleString('en-IE')} {strip.views === 1 ? 'view' : 'views'}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Heart className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  {strip.saves.toLocaleString('en-IE')} {strip.saves === 1 ? 'save' : 'saves'}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <MousePointerClick className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  {strip.clicks.toLocaleString('en-IE')}{' '}
+                  {strip.clickLabel === 'tickets'
+                    ? strip.clicks === 1
+                      ? 'ticket click'
+                      : 'ticket clicks'
+                    : strip.clicks === 1
+                      ? 'directions click'
+                      : 'directions clicks'}
+                </span>
+              </p>
             </div>
 
             <div className="flex shrink-0 flex-col items-stretch gap-2 sm:items-end">

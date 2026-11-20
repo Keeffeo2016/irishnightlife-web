@@ -1,6 +1,18 @@
 export const FREE_EVENTS_PER_MONTH = 3
+export const PAYG_PRICE_EUR = 9
+export const UNLIMITED_PRICE_EUR = 29
 export const PAYG_REFUND_WINDOW_MS = 24 * 60 * 60 * 1000
 export const BILLING_TIME_ZONE = 'Europe/Dublin'
+
+/** Deep-link into Billing with a chosen plan (and optional draft event for PAYG). */
+export function billingPlanHref(
+  plan: 'payg' | 'subscription',
+  eventId?: string | null
+): string {
+  const params = new URLSearchParams({ plan })
+  if (eventId) params.set('eventId', eventId)
+  return `/dashboard/billing?${params.toString()}`
+}
 
 export type SubscriptionTier = 'free' | 'payg' | 'unlimited'
 export type SubscriptionStatus = 'active' | 'past_due' | 'cancelled' | 'expired'

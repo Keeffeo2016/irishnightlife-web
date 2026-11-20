@@ -6,6 +6,9 @@ import {
   isPaygRefundEligible,
   mapStripeSubscriptionStatus,
   FREE_EVENTS_PER_MONTH,
+  PAYG_PRICE_EUR,
+  UNLIMITED_PRICE_EUR,
+  billingPlanHref,
 } from './billing.ts'
 
 describe('billing entitlement', () => {
@@ -120,5 +123,20 @@ describe('subscription status mapping', () => {
     assert.equal(mapStripeSubscriptionStatus('past_due'), 'past_due')
     assert.equal(mapStripeSubscriptionStatus('canceled'), 'cancelled')
     assert.equal(mapStripeSubscriptionStatus('incomplete_expired'), 'expired')
+  })
+})
+
+describe('billing plan deep links', () => {
+  it('keeps published list prices stable', () => {
+    assert.equal(PAYG_PRICE_EUR, 9)
+    assert.equal(UNLIMITED_PRICE_EUR, 29)
+  })
+
+  it('builds billing URLs with plan and optional event', () => {
+    assert.equal(billingPlanHref('subscription'), '/dashboard/billing?plan=subscription')
+    assert.equal(
+      billingPlanHref('payg', 'evt-1'),
+      '/dashboard/billing?plan=payg&eventId=evt-1'
+    )
   })
 })
