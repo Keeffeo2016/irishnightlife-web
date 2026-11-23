@@ -19,17 +19,16 @@ IrishNightlife.ie is a nightlife discovery platform combining the best elements 
 
 ### Venue Dashboard
 - **Event Management** — Create, edit, publish events
-- **Analytics** — Views, bookings, ratings
-- **Live Updates** — Post real-time crowd levels and vibe checks
+- **Analytics** — Views and saves
 - **Profile Management** — Update venue info, photos, opening hours
-- **Subscription Tiers** — Free, Basic (€49/mo), Premium (€99/mo)
+- **Subscription Tiers** — Free (3 events/mo), PAYG (€9/event), Unlimited (€29/mo)
 
 ### Super Admin Dashboard
-- **Platform Overview** — Total venues, users, revenue, events
-- **Venue Management** — Approve/reject signups, manage subscriptions
-- **Revenue Tracking** — Subscription breakdown, booking commissions
-- **Platform Health** — API uptime, response times, active sessions
-- **Content Moderation** — Manage events, reviews, live updates
+- **Platform Overview** — Users, venues, events, traffic, estimated revenue
+- **Venue Management** — Approve/revoke signups with optional owner notes; view subscription plans
+- **Revenue Tracking** — Unlimited MRR proxy and PAYG totals from app billing records
+- **Platform Health** — Usage trends and deploy metadata (honest proxies, not synthetic uptime)
+- **Content Moderation** — Unpublish events, change user roles; review/live-update queues ready when those features ship
 
 ## Tech Stack
 

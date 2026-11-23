@@ -83,6 +83,7 @@ test('PUBLIC_PATHS contains expected public routes', () => {
   assert.ok(PUBLIC_PATHS.includes('/auth/signup'))
   assert.ok(PUBLIC_PATHS.includes('/auth/forgot-password'))
   assert.ok(PUBLIC_PATHS.includes('/auth/reset-password'))
+  assert.ok(PUBLIC_PATHS.includes('/auth/confirm'))
   assert.ok(PUBLIC_PATHS.includes('/auth/callback'))
 })
 

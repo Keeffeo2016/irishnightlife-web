@@ -1,6 +1,7 @@
 -- SECURITY DEFINER function for venue creation
 -- Replaces service-role fallback in signup and venue endpoints
 -- Run in Supabase SQL Editor
+-- Kept in sync with security-hardening-v1.sql (D6W + role promotion).
 
 CREATE OR REPLACE FUNCTION private.create_venue_for_owner(
   p_name TEXT,
@@ -21,6 +22,7 @@ DECLARE
   v_venue_id UUID;
   v_slug TEXT;
   v_existing_venue_id UUID;
+  v_role public.user_role;
 BEGIN
   v_user_id := auth.uid();
   IF v_user_id IS NULL THEN
@@ -49,7 +51,7 @@ BEGIN
 
   p_eircode := upper(replace(trim(p_eircode), ' ', ''));
 
-  IF p_eircode !~ '^[A-Z][0-9]{2}[0-9A-Z]{4}$' THEN
+  IF p_eircode !~ '^(?:[AC-FHKNPRTV-Y][0-9]{2}|D6W)[0-9AC-FHKNPRTV-Y]{4}$' THEN
     RAISE EXCEPTION 'Invalid eircode format' USING ERRCODE = 'P0007';
   END IF;
 
@@ -63,37 +65,45 @@ BEGIN
   LIMIT 1;
 
   IF v_existing_venue_id IS NOT NULL THEN
-    RETURN v_existing_venue_id;
+    v_venue_id := v_existing_venue_id;
+  ELSE
+    v_slug := lower(trim(p_name));
+    v_slug := regexp_replace(v_slug, '[^a-z0-9]+', '-', 'g');
+    v_slug := regexp_replace(v_slug, '^-+|-+$', '', 'g');
+
+    IF v_slug = '' THEN
+      v_slug := 'venue-' || substr(md5(random()::text), 1, 8);
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM public.venues WHERE slug = v_slug) THEN
+      v_slug := v_slug || '-' || substr(md5(random()::text), 1, 6);
+    END IF;
+
+    INSERT INTO public.venues (
+      owner_id, name, slug, address, city, county, postcode,
+      venue_type, description, is_verified, subscription_tier, subscription_status
+    )
+    VALUES (
+      v_user_id, trim(p_name), v_slug, trim(p_address),
+      trim(p_city), trim(p_county), p_eircode,
+      p_venue_type, trim(p_description),
+      FALSE, 'free', 'active'
+    )
+    RETURNING id INTO v_venue_id;
   END IF;
 
-  v_slug := lower(trim(p_name));
-  v_slug := regexp_replace(v_slug, '[^a-z0-9]+', '-', 'g');
-  v_slug := regexp_replace(v_slug, '^-+|-+$', '', 'g');
-
-  IF v_slug = '' THEN
-    v_slug := 'venue-' || substr(md5(random()::text), 1, 8);
+  SELECT role INTO v_role FROM public.users WHERE id = v_user_id;
+  IF v_role = 'consumer' THEN
+    PERFORM set_config('app.allow_venue_owner_promotion', 'on', true);
+    UPDATE public.users
+    SET role = 'venue_owner'
+    WHERE id = v_user_id
+      AND role = 'consumer';
+    SELECT role INTO v_role FROM public.users WHERE id = v_user_id;
+    IF v_role IS DISTINCT FROM 'venue_owner' THEN
+      RAISE EXCEPTION 'Failed to grant venue owner role' USING ERRCODE = 'P0009';
+    END IF;
   END IF;
-
-  IF EXISTS (SELECT 1 FROM public.venues WHERE slug = v_slug) THEN
-    v_slug := v_slug || '-' || substr(md5(random()::text), 1, 6);
-  END IF;
-
-  INSERT INTO public.venues (
-    owner_id, name, slug, address, city, county, postcode,
-    venue_type, description, is_verified, subscription_tier, subscription_status
-  )
-  VALUES (
-    v_user_id, trim(p_name), v_slug, trim(p_address),
-    trim(p_city), trim(p_county), p_eircode,
-    p_venue_type, trim(p_description),
-    FALSE, 'free', 'active'
-  )
-  RETURNING id INTO v_venue_id;
-
-  UPDATE public.users
-  SET role = 'venue_owner'
-  WHERE id = v_user_id
-    AND role = 'consumer';
 
   RETURN v_venue_id;
 
@@ -107,8 +117,6 @@ REVOKE ALL ON FUNCTION private.create_venue_for_owner FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION private.create_venue_for_owner TO authenticated;
 GRANT EXECUTE ON FUNCTION private.create_venue_for_owner TO service_role;
 
--- PostgREST .rpc() only resolves functions in the public schema by default.
--- Keep the implementation in private; expose a thin public wrapper.
 CREATE OR REPLACE FUNCTION public.create_venue_for_owner(
   p_name TEXT,
   p_address TEXT,

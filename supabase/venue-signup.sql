@@ -8,11 +8,10 @@ CREATE POLICY "Venue owners can update own venues" ON public.venues
   USING ((select auth.uid()) = owner_id)
   WITH CHECK ((select auth.uid()) = owner_id);
 
+-- Direct client INSERT removed: venues are created only via
+-- public.create_venue_for_owner (see migrations/create-venue-for-owner.sql
+-- and migrations/security-hardening-v1.sql).
 DROP POLICY IF EXISTS "Venue owners can insert own venues" ON public.venues;
-CREATE POLICY "Venue owners can insert own venues" ON public.venues
-  FOR INSERT
-  TO authenticated
-  WITH CHECK ((select auth.uid()) = owner_id);
 
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER

@@ -23,10 +23,12 @@ export async function POST(request: NextRequest) {
 
     const supabase = await createClient()
 
+    const origin = publicOrigin(request)
     const { data: authData, error: authError } = await supabase.auth.signUp({
       email,
       password,
       options: {
+        emailRedirectTo: `${origin}/auth/confirm?type=signup`,
         data: {
           full_name: fullName,
           account_type: accountType,
@@ -86,4 +88,15 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     )
   }
+}
+
+function publicOrigin(request: NextRequest) {
+  const { origin } = new URL(request.url)
+  if (process.env.NODE_ENV === 'development') return origin
+
+  const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim()
+  if (forwardedHost && /^[a-z0-9.-]+(?::\d+)?$/i.test(forwardedHost)) {
+    return `https://${forwardedHost}`
+  }
+  return origin
 }

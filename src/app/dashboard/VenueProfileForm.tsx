@@ -223,6 +223,15 @@ export function VenueProfileForm({
             )}
           </div>
 
+          {!venue.is_verified && venue.verification_note ? (
+            <p
+              role="status"
+              className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-100"
+            >
+              Note from admin: {venue.verification_note}
+            </p>
+          ) : null}
+
           <p className="flex items-start gap-1.5 text-sm text-muted-foreground">
             <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-hotpink/80" aria-hidden="true" />
             <span>{formatVenueAddress(venue)}</span>

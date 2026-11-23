@@ -207,6 +207,43 @@ export function isPaygRefundEligible(
   return withinWindow && notStarted
 }
 
+export type PaygFulfillDecision = 'already_fulfilled' | 'skip_refunded' | 'fulfill'
+
+/**
+ * Decide whether a Checkout session may publish/republish an event.
+ * A refund is final for that payment/session; a new paid session may fulfill again.
+ */
+export function decidePaygFulfillment(
+  existing: {
+    is_published: boolean
+    billing_kind: string | null
+    stripe_checkout_session_id: string | null
+    stripe_payment_intent_id: string | null
+    payg_refunded_at: string | null
+  },
+  session: { id: string; paymentIntentId: string | null }
+): PaygFulfillDecision {
+  const sameSession = existing.stripe_checkout_session_id === session.id
+  const samePayment =
+    session.paymentIntentId != null &&
+    existing.stripe_payment_intent_id === session.paymentIntentId
+  const samePaymentRef = sameSession || samePayment
+
+  if (
+    existing.is_published &&
+    existing.billing_kind === 'payg' &&
+    samePaymentRef
+  ) {
+    return 'already_fulfilled'
+  }
+
+  if (existing.payg_refunded_at && samePaymentRef) {
+    return 'skip_refunded'
+  }
+
+  return 'fulfill'
+}
+
 export function mapStripeSubscriptionStatus(
   status: string
 ): SubscriptionStatus {

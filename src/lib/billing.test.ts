@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  decidePaygFulfillment,
   evaluatePublishEntitlement,
   getDublinMonthBounds,
   isPaygRefundEligible,
@@ -105,6 +106,47 @@ describe('PAYG refund window', () => {
       now
     )
     assert.equal(eligible, false)
+  })
+})
+
+describe('PAYG fulfillment after refund', () => {
+  const base = {
+    is_published: false,
+    billing_kind: 'payg' as string | null,
+    stripe_checkout_session_id: 'cs_old',
+    stripe_payment_intent_id: 'pi_old',
+    payg_refunded_at: '2026-06-01T15:00:00.000Z',
+  }
+
+  it('skips fulfillment for the refunded payment/session', () => {
+    assert.equal(
+      decidePaygFulfillment(base, { id: 'cs_old', paymentIntentId: 'pi_old' }),
+      'skip_refunded'
+    )
+  })
+
+  it('skips when only the payment intent matches the refunded charge', () => {
+    assert.equal(
+      decidePaygFulfillment(base, { id: 'cs_replay', paymentIntentId: 'pi_old' }),
+      'skip_refunded'
+    )
+  })
+
+  it('allows a new paid checkout after refund', () => {
+    assert.equal(
+      decidePaygFulfillment(base, { id: 'cs_new', paymentIntentId: 'pi_new' }),
+      'fulfill'
+    )
+  })
+
+  it('treats an already-published matching payment as fulfilled', () => {
+    assert.equal(
+      decidePaygFulfillment(
+        { ...base, is_published: true, payg_refunded_at: null },
+        { id: 'cs_old', paymentIntentId: 'pi_old' }
+      ),
+      'already_fulfilled'
+    )
   })
 })
 

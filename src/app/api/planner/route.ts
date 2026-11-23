@@ -1,4 +1,13 @@
-import { summarizeEvents } from '@/lib/planner'
+import {
+  dominantCounty,
+  filterEventsToCounty,
+  PLANNER_EVENT_SELECT,
+  PLANNER_VENUE_SELECT,
+  plannerNightBounds,
+  selectCohesiveStops,
+  summarizeEvents,
+  toPublicPlannerEvent,
+} from '@/lib/planner'
 import { createClient } from '@/lib/supabase/server'
 import { NextRequest, NextResponse } from 'next/server'
 
@@ -90,7 +99,18 @@ interface PlannerContext {
 }
 
 interface PlannerVenue {
+  id?: string
+  name?: string
+  slug?: string
+  description?: string | null
+  address?: string | null
+  city?: string | null
+  county?: string | null
+  latitude?: number | null
+  longitude?: number | null
   venue_type?: string | null
+  price_range?: string | null
+  music_genres?: string[] | null
   atmosphere?: string[] | null
   capacity?: number | null
   accepts_hen_stag?: boolean | null
@@ -99,11 +119,17 @@ interface PlannerVenue {
 interface PlannerEvent {
   id: string
   venue_id: string
+  title?: string
+  slug?: string
+  description?: string | null
+  event_type?: string | null
   music_genre: string | null
   is_free: boolean
   price_min: number | null
+  price_max?: number | null
   start_time: string
   end_time: string
+  atmosphere?: string | null
   is_featured: boolean | null
   venues: PlannerVenue
 }
@@ -234,22 +260,18 @@ export async function POST(request: NextRequest) {
     const context: PlannerContext = await request.json()
     const supabase = await createClient()
 
-    // Get upcoming events (next 48 hours for better planning)
     const now = new Date()
-    const fortyEightHoursLater = new Date(now.getTime() + 48 * 60 * 60 * 1000)
+    const { startIso, endIso } = plannerNightBounds(now)
 
     const { data: events, error } = await supabase
       .from('events')
-      .select(`
-        *,
-        venues (*)
-      `)
+      .select(`${PLANNER_EVENT_SELECT}, venues (${PLANNER_VENUE_SELECT})`)
       .eq('is_published', true)
       .eq('venues.is_verified', true)
-      .gte('start_time', now.toISOString())
-      .lte('start_time', fortyEightHoursLater.toISOString())
+      .gte('start_time', startIso)
+      .lt('start_time', endIso)
       .order('start_time', { ascending: true })
-      .limit(20)
+      .limit(80)
 
     if (error) {
       console.error('Error fetching events:', error)
@@ -270,9 +292,11 @@ export async function POST(request: NextRequest) {
     const plannerEvents = (events as PlannerEvent[]).filter(
       (event): event is PlannerEvent => Boolean(event?.venues)
     )
+    const areaCounty = dominantCounty(plannerEvents)
+    const areaEvents = filterEventsToCounty(plannerEvents, areaCounty)
     const eligibleEvents = occasion?.henOrStag
-      ? plannerEvents.filter((event) => event.venues?.accepts_hen_stag !== false)
-      : plannerEvents
+      ? areaEvents.filter((event) => event.venues?.accepts_hen_stag !== false)
+      : areaEvents
 
     if (eligibleEvents.length === 0) {
       return NextResponse.json(
@@ -281,38 +305,15 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Score all events
     const scoredEvents: ScoredEvent[] = eligibleEvents.map((event) => {
       const { score, reasons } = scoreEvent(event, context)
       return { event, score, reasons }
     })
 
-    // Sort by score and take top candidates
-    scoredEvents.sort((a, b) => b.score - a.score)
-
-    // Select 2-3 events for the plan
-    // Ensure variety: don't pick two events at the same venue
-    const selected: ScoredEvent[] = []
-    const usedVenues = new Set<string>()
-
-    for (const scored of scoredEvents) {
-      if (selected.length >= 3) break
-      if (usedVenues.has(scored.event.venue_id)) continue
-
-      selected.push(scored)
-      usedVenues.add(scored.event.venue_id)
-    }
-
-    // If we don't have enough events, allow same venue
-    if (selected.length < 2) {
-      for (const scored of scoredEvents) {
-        if (selected.length >= 2) break
-        if (selected.some(item => item.event.id === scored.event.id)) continue
-
-        selected.push(scored)
-        if (scored.event.venue_id) usedVenues.add(scored.event.venue_id)
-      }
-    }
+    const selected = selectCohesiveStops(scoredEvents, 3)
+    const usedVenues = new Set(
+      selected.map((scored) => scored.event.venues?.id || scored.event.venue_id)
+    )
 
     if (selected.length === 0) {
       return NextResponse.json(
@@ -322,18 +323,19 @@ export async function POST(request: NextRequest) {
     }
 
     const alternates: ScoredEvent[] = []
-    for (const scored of scoredEvents) {
+    for (const scored of [...scoredEvents].sort((a, b) => b.score - a.score)) {
       if (alternates.length >= ALTERNATE_LIMIT) break
-      if (selected.some(item => item.event.id === scored.event.id)) continue
-      if (scored.event.venue_id && usedVenues.has(scored.event.venue_id)) continue
+      if (selected.some((item) => item.event.id === scored.event.id)) continue
+      const venueId = scored.event.venues?.id || scored.event.venue_id
+      if (venueId && usedVenues.has(venueId)) continue
       alternates.push(scored)
     }
 
-    const selectedEvents = selected.map(item => item.event)
+    const selectedEvents = selected.map((item) => item.event)
     const narrative = generateNarrative(context, selectedEvents)
     const summary = summarizeEvents(selectedEvents)
     const toStop = (scored: ScoredEvent) => ({
-      event: scored.event,
+      event: toPublicPlannerEvent(scored.event as unknown as Record<string, unknown>),
       reasons: scored.reasons,
     })
 

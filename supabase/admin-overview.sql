@@ -53,6 +53,13 @@ BEGIN
   IF NEW.role IS DISTINCT FROM OLD.role
      AND auth.uid() IS NOT NULL
      AND NOT private.is_admin() THEN
+    -- Authorised one-step promotion from create_venue_for_owner only.
+    IF current_setting('app.allow_venue_owner_promotion', true) = 'on'
+       AND OLD.role = 'consumer'
+       AND NEW.role = 'venue_owner'
+       AND NEW.id = auth.uid() THEN
+      RETURN NEW;
+    END IF;
     NEW.role := OLD.role;
   END IF;
   RETURN NEW;

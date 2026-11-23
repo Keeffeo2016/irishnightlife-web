@@ -1,18 +1,32 @@
 'use client'
 
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import Link from 'next/link'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { Mail, Loader2 } from 'lucide-react'
 import { BrandLogo } from '@/components/brand/BrandLogo'
+import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
 export default function ForgotPasswordPage() {
-  const [email, setEmail] = useState('')
+  return (
+    <Suspense>
+      <ForgotPasswordForm />
+    </Suspense>
+  )
+}
+
+function ForgotPasswordForm() {
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const prefilled = (searchParams.get('email') || '').trim()
+  const sentFromUrl = searchParams.get('sent') === '1'
+
+  const [email, setEmail] = useState(prefilled)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [sent, setSent] = useState(false)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -20,18 +34,24 @@ export default function ForgotPasswordPage() {
     setError(null)
 
     try {
-      const response = await fetch('/api/auth/forgot-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
-      })
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(typeof data.error === 'string' ? data.error : 'Failed to send reset email')
+      const trimmed = email.trim()
+      if (!trimmed.includes('@')) {
+        throw new Error('Enter a valid email address.')
       }
 
-      setSent(true)
+      // Client-side so the PKCE verifier is stored in this browser.
+      const supabase = createClient()
+      const redirectTo = `${window.location.origin}/auth/confirm?type=recovery&next=${encodeURIComponent('/auth/reset-password')}`
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(trimmed, {
+        redirectTo,
+      })
+
+      if (resetError) {
+        throw new Error(resetError.message)
+      }
+
+      const params = new URLSearchParams({ sent: '1', email: trimmed })
+      router.replace(`/auth/forgot-password?${params.toString()}`)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred')
     } finally {
@@ -58,68 +78,60 @@ export default function ForgotPasswordPage() {
             </div>
           )}
 
-          {sent ? (
-            <div className="space-y-4">
-              <div className="p-4 bg-primary/10 border border-primary/30 rounded-lg">
-                <p className="text-foreground text-sm">
-                  If an account exists for that email, we sent a reset link. Check your inbox
-                  (and spam folder).
-                </p>
-              </div>
-              <Link
-                href="/auth/login"
-                className="inline-flex h-12 w-full items-center justify-center rounded-full bg-primary px-8 text-base font-semibold text-primary-foreground shadow-[0_0_20px_rgba(255,61,129,0.4)] hover:shadow-[0_0_30px_rgba(255,61,129,0.6)]"
-              >
-                Back to sign in
-              </Link>
+          {sentFromUrl && (
+            <div className="mb-4 p-4 bg-primary/10 border border-primary/30 rounded-lg">
+              <p className="text-foreground text-sm">
+                If an account exists for that email, we sent a reset link. Check your inbox
+                (and spam folder).
+              </p>
             </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label htmlFor="forgot-email" className="text-sm text-foreground/90 mb-1 block font-medium">
-                  Email
-                </label>
-                <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                  <Input
-                    id="forgot-email"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="you@example.com"
-                    className="pl-10 bg-card border-border text-foreground"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                  />
-                </div>
-              </div>
-              <Button
-                type="submit"
-                variant="brand"
-                className="w-full py-6"
-                size="lg"
-                disabled={loading}
-              >
-                {loading ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Sending...
-                  </>
-                ) : (
-                  'Send reset link'
-                )}
-              </Button>
-            </form>
           )}
 
-          {!sent && (
-            <div className="mt-6 text-center text-sm text-muted-foreground">
-              Remember your password?{' '}
-              <Link href="/auth/login" className="text-primary hover:underline font-medium">
-                Sign in
-              </Link>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label htmlFor="forgot-email" className="text-sm text-foreground/90 mb-1 block font-medium">
+                Email
+              </label>
+              <div className="relative">
+                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                <Input
+                  id="forgot-email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="you@example.com"
+                  className="pl-10 bg-card border-border text-foreground"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+              </div>
             </div>
-          )}
+            <Button
+              type="submit"
+              variant="brand"
+              className="w-full py-6"
+              size="lg"
+              disabled={loading}
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Sending...
+                </>
+              ) : sentFromUrl ? (
+                'Send again'
+              ) : (
+                'Send reset link'
+              )}
+            </Button>
+          </form>
+
+          <div className="mt-6 text-center text-sm text-muted-foreground">
+            Remember your password?{' '}
+            <Link href="/auth/login" className="text-primary hover:underline font-medium">
+              Sign in
+            </Link>
+          </div>
         </CardContent>
       </Card>
     </div>

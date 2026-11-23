@@ -16,10 +16,11 @@ export type DashboardVenue = {
   images: string[] | null
   accepts_hen_stag: boolean | null
   is_verified: boolean
+  verification_note: string | null
 }
 
 const venueColumns =
-  'id, name, slug, address, city, county, postcode, description, venue_type, price_range, images, accepts_hen_stag, is_verified'
+  'id, name, slug, address, city, county, postcode, description, venue_type, price_range, images, accepts_hen_stag, is_verified, verification_note'
 
 export async function getVenueDashboard(nextPath = '/dashboard') {
   const supabase = await createClient()
@@ -39,16 +40,36 @@ export async function getVenueDashboard(nextPath = '/dashboard') {
     redirect('/for-venues')
   }
 
-  const { data: venues } = await supabase
+  const { data: venues, error: venuesError } = await supabase
     .from('venues')
     .select(venueColumns)
+    .eq('owner_id', user.id)
+    .order('name')
+
+  if (!venuesError) {
+    return {
+      user,
+      profile,
+      venues: (venues ?? []) as DashboardVenue[],
+    }
+  }
+
+  // Before admin-dashboard-ops.sql is applied, verification_note is missing.
+  const { data: legacyVenues } = await supabase
+    .from('venues')
+    .select(
+      'id, name, slug, address, city, county, postcode, description, venue_type, price_range, images, accepts_hen_stag, is_verified'
+    )
     .eq('owner_id', user.id)
     .order('name')
 
   return {
     user,
     profile,
-    venues: (venues ?? []) as DashboardVenue[],
+    venues: ((legacyVenues ?? []) as Omit<DashboardVenue, 'verification_note'>[]).map((venue) => ({
+      ...venue,
+      verification_note: null,
+    })),
   }
 }
 

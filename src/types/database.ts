@@ -40,6 +40,7 @@ export interface Venue {
   logo_url: string | null
   is_verified: boolean
   is_featured: boolean
+  verification_note: string | null
   subscription_tier: 'free' | 'payg' | 'unlimited'
   subscription_status: 'active' | 'past_due' | 'cancelled' | 'expired'
   stripe_customer_id: string | null

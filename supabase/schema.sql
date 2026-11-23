@@ -49,6 +49,7 @@ CREATE TABLE public.venues (
   logo_url TEXT,
   is_verified BOOLEAN DEFAULT FALSE,
   is_featured BOOLEAN DEFAULT FALSE,
+  verification_note TEXT, -- admin note while pending / after revoke
   subscription_tier TEXT DEFAULT 'free', -- free, payg, unlimited
   subscription_status TEXT DEFAULT 'active', -- active, past_due, cancelled, expired
   stripe_customer_id TEXT UNIQUE,
@@ -188,10 +189,7 @@ CREATE POLICY "Venue owners can update own venues" ON public.venues
   USING ((select auth.uid()) = owner_id)
   WITH CHECK ((select auth.uid()) = owner_id);
 
-CREATE POLICY "Venue owners can insert own venues" ON public.venues
-  FOR INSERT
-  TO authenticated
-  WITH CHECK ((select auth.uid()) = owner_id);
+-- Venue inserts go through create_venue_for_owner only (see security-hardening-v1).
 
 -- Events are publicly readable when published
 CREATE POLICY "Published events are publicly readable" ON public.events

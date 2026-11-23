@@ -2,7 +2,9 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type Stripe from 'stripe'
 import {
   checkoutIntegrationIdentifier,
+  decidePaygFulfillment,
   evaluatePublishEntitlement,
+  FREE_EVENTS_PER_MONTH,
   getDublinMonthBounds,
   isPaygRefundEligible,
   mapStripeSubscriptionStatus,
@@ -84,16 +86,27 @@ export async function countFreePublishesThisMonth(
   venueId: string,
   now: Date = new Date()
 ): Promise<number> {
-  const { startIso, endIso } = getDublinMonthBounds(now)
+  const { label } = getDublinMonthBounds(now)
   const { count, error } = await admin
-    .from('events')
+    .from('venue_free_publish_usage')
     .select('id', { count: 'exact', head: true })
     .eq('venue_id', venueId)
-    .eq('billing_kind', 'free')
-    .gte('published_at', startIso)
-    .lt('published_at', endIso)
+    .eq('dublin_month', label)
 
   if (error) {
+    // Ledger table may not be migrated yet; fall back to live event count.
+    if (error.code === '42P01' || /venue_free_publish_usage/i.test(error.message)) {
+      const { startIso, endIso } = getDublinMonthBounds(now)
+      const legacy = await admin
+        .from('events')
+        .select('id', { count: 'exact', head: true })
+        .eq('venue_id', venueId)
+        .eq('billing_kind', 'free')
+        .gte('published_at', startIso)
+        .lt('published_at', endIso)
+      if (legacy.error) throw new Error(legacy.error.message)
+      return legacy.count ?? 0
+    }
     throw new Error(error.message)
   }
 
@@ -269,6 +282,39 @@ export async function publishEventWithEntitlement(params: {
   }
 
   const publishedAt = (params.now ?? new Date()).toISOString()
+
+  if (entitlement.billingKind === 'free') {
+    const { label } = getDublinMonthBounds(params.now ?? new Date())
+    const { data: reserved, error: reserveError } = await admin.rpc(
+      'reserve_and_publish_free_event',
+      {
+        p_event_id: params.event.id,
+        p_venue_id: params.venue.id,
+        p_dublin_month: label,
+        p_max_free: FREE_EVENTS_PER_MONTH,
+        p_published_at: publishedAt,
+      }
+    )
+
+    if (reserveError) {
+      throw new Error(reserveError.message)
+    }
+
+    if (!reserved) {
+      return {
+        status: 'requires_payment',
+        freeUsed: entitlement.freeUsed,
+        freeRemaining: 0,
+      }
+    }
+
+    return {
+      status: 'published',
+      billingKind: 'free',
+      freeRemaining: Math.max(0, entitlement.freeRemaining - 1),
+    }
+  }
+
   const { error } = await admin
     .from('events')
     .update({
@@ -286,12 +332,7 @@ export async function publishEventWithEntitlement(params: {
   return {
     status: 'published',
     billingKind: entitlement.billingKind,
-    freeRemaining: Math.max(
-      0,
-      entitlement.billingKind === 'free'
-        ? entitlement.freeRemaining - 1
-        : entitlement.freeRemaining
-    ),
+    freeRemaining: entitlement.freeRemaining,
   }
 }
 
@@ -312,7 +353,7 @@ export async function fulfillPaygCheckout(session: Stripe.Checkout.Session) {
   const { data: existing, error: loadError } = await admin
     .from('events')
     .select(
-      'id, venue_id, is_published, billing_kind, stripe_checkout_session_id, stripe_payment_intent_id, payg_paid_at'
+      'id, venue_id, is_published, billing_kind, stripe_checkout_session_id, stripe_payment_intent_id, payg_paid_at, payg_refunded_at'
     )
     .eq('id', eventId)
     .eq('venue_id', venueId)
@@ -323,13 +364,18 @@ export async function fulfillPaygCheckout(session: Stripe.Checkout.Session) {
   }
   if (!existing) return
 
-  const alreadyFulfilled =
-    existing.is_published &&
-    existing.billing_kind === 'payg' &&
-    (existing.stripe_checkout_session_id === session.id ||
-      (paymentIntentId != null && existing.stripe_payment_intent_id === paymentIntentId))
+  const decision = decidePaygFulfillment(
+    {
+      is_published: Boolean(existing.is_published),
+      billing_kind: existing.billing_kind,
+      stripe_checkout_session_id: existing.stripe_checkout_session_id,
+      stripe_payment_intent_id: existing.stripe_payment_intent_id,
+      payg_refunded_at: existing.payg_refunded_at,
+    },
+    { id: session.id, paymentIntentId }
+  )
 
-  if (alreadyFulfilled) {
+  if (decision === 'already_fulfilled' || decision === 'skip_refunded') {
     return
   }
 
@@ -398,6 +444,26 @@ export async function recoverPaidPaygCheckout(params: {
     return { recovered: false }
   }
   if (metaPurpose && metaPurpose !== 'payg_publish') {
+    return { recovered: false }
+  }
+
+  const paymentIntentId =
+    typeof session.payment_intent === 'string'
+      ? session.payment_intent
+      : session.payment_intent?.id ?? null
+
+  const decision = decidePaygFulfillment(
+    {
+      is_published: params.event.is_published,
+      billing_kind: params.event.billing_kind,
+      stripe_checkout_session_id: params.event.stripe_checkout_session_id,
+      stripe_payment_intent_id: params.event.stripe_payment_intent_id,
+      payg_refunded_at: params.event.payg_refunded_at,
+    },
+    { id: session.id, paymentIntentId }
+  )
+
+  if (decision === 'already_fulfilled' || decision === 'skip_refunded') {
     return { recovered: false }
   }
 

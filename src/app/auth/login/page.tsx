@@ -140,7 +140,11 @@ function LoginForm() {
                 Remember me
               </label>
               <Link
-                href="/auth/forgot-password"
+                href={
+                  email.trim()
+                    ? `/auth/forgot-password?email=${encodeURIComponent(email.trim())}`
+                    : '/auth/forgot-password'
+                }
                 className="text-sm text-primary hover:underline font-medium"
               >
                 Forgot password?
