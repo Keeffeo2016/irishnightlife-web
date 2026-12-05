@@ -1,5 +1,6 @@
-import { createClient } from '@/lib/supabase/server'
 import { buildLoginSuccessBody } from '@/lib/auth/login-response'
+import { ensurePendingVenueForUser } from '@/lib/auth/pending-venue'
+import { createClient } from '@/lib/supabase/server'
 import { NextRequest, NextResponse } from 'next/server'
 
 export async function POST(request: NextRequest) {
@@ -26,6 +27,8 @@ export async function POST(request: NextRequest) {
         { status: 500 }
       )
     }
+
+    await ensurePendingVenueForUser(supabase)
 
     const { data: profile } = await supabase
       .from('users')

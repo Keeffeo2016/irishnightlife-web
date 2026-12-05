@@ -832,6 +832,8 @@ test('dashboard and admin next paths stay on-site and venue owners always land o
   assert.equal(pathAfterSignIn('admin', '/dashboard'), '/dashboard')
   assert.equal(pathAfterSignIn('venue_owner', '/auth/reset-password'), '/auth/reset-password')
   assert.equal(pathAfterSignIn('consumer', '/auth/reset-password'), '/auth/reset-password')
+  assert.equal(pathAfterSignIn('venue_owner', '/auth/complete-venue'), '/auth/complete-venue')
+  assert.equal(pathAfterSignIn('consumer', '/auth/complete-venue'), '/auth/complete-venue')
 })
 
 

@@ -39,7 +39,8 @@ function ForgotPasswordForm() {
         throw new Error('Enter a valid email address.')
       }
 
-      // Client-side so the PKCE verifier is stored in this browser.
+      // Prefer token_hash email templates (supabase/email-templates) so the
+      // link works in any browser. Client reset still helps if templates still use PKCE.
       const supabase = createClient()
       const redirectTo = `${window.location.origin}/auth/confirm?type=recovery&next=${encodeURIComponent('/auth/reset-password')}`
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(trimmed, {

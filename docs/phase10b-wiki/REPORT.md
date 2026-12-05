@@ -522,20 +522,18 @@ if (!isSupabaseConfigured()) {
 
 **Evidence:**
 
-From `.env.local`:
+From `.env.local` (value **redacted 2026-11-26** — do not paste live secrets into wiki):
 ```
-SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ3cGp3bndkeGh4dXJ0Y2draHJuIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5MjkzNzYzOSwiZXhwIjoyMTA4NTEzNjM5fQ.zzn6m35RXx3HR2LsMXaSIKtR526uGRXnGOzvuziPTJM
+SUPABASE_SERVICE_ROLE_KEY=<REDACTED — rotate in Supabase Dashboard; never commit>
 ```
 
-**JWT structure:**
-- Header: `{"alg":"HS256","typ":"JWT"}`
-- Payload: `{"iss":"supabase","ref":"fwpjwnwdxhxurtcgkhrn","role":"service_role","iat":1792937639,"exp":2108513639}`
-- Signature: HMAC-SHA256
+**JWT structure (shape only; no live material):**
+- Header/payload/signature present in legacy Supabase service-role JWT format
+- Payload claims historically included `role: "service_role"` and project `ref` (omitted here)
 
 **Key characteristics:**
-- Long-lived JWT (expires 2036-09-01)
-- Contains `role: "service_role"`
-- Signed with project secret
+- Legacy JWT-based service-role key format (long-lived)
+- Treat any previously committed value as **compromised** until rotated
 - **This is the legacy service-role key format**
 
 **Note:** Supabase has moved to "secret keys" for newer projects, but this project uses the legacy JWT format.

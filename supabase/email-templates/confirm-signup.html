@@ -1,0 +1,8 @@
+<h2>Confirm your email</h2>
+<p>Thanks for joining IrishNightlife. Confirm this address to finish signing up.</p>
+<p>
+  <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next={{ .RedirectTo }}">
+    Confirm email address
+  </a>
+</p>
+<p>If you did not create an account, you can ignore this email.</p>

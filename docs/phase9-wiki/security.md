@@ -48,3 +48,7 @@ Middleware role gates; admin action re-check; favourites RLS; storage owner fold
 4. Harden JSON-LD serialization.
 5. Rate limits, CSP, social host allowlists (may defer).
 6. Confirm no seed users in production.
+
+## Superseded notes (2026-11-26)
+
+A later review on `feature/cinematic-neon-stage` @ `1ed4f89` found H1/H2/H4 closed in application code and C1/C2 mitigated by repo SQL (`admin-overview.sql` + `security-hardening-v1.sql`), with **ops verification and key rotation still open**. See [flow-security-review-2026-11-26.md](../wiki/flow-security-review-2026-11-26.md). On 2026-11-26 a service-role JWT that had been pasted into `docs/phase10b-wiki/REPORT.md` was redacted in the working tree; rotation remains mandatory.

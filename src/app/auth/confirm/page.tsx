@@ -6,8 +6,9 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
 import type { EmailOtpType } from '@supabase/supabase-js'
 import { BrandLogo } from '@/components/brand/BrandLogo'
-import { createClient } from '@/lib/supabase/client'
+import { ensurePendingVenueForUser } from '@/lib/auth/pending-venue'
 import { pathAfterSignIn, safeNextPath } from '@/lib/auth/redirect'
+import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
@@ -82,7 +83,9 @@ function ConfirmForm() {
           const msg = exchangeError.message
           if (/code verifier|pkce/i.test(msg)) {
             throw new Error(
-              'This reset link must be opened in the same browser where you requested it (cookies were cleared or a different app/browser opened the link). Request a new link, or update the Supabase reset email to use token_hash.'
+              isRecovery
+                ? 'This reset link must be opened in the same browser where you requested it, or request a new one after the project email templates use token_hash (see supabase/email-templates).'
+                : 'This confirmation link must be opened in the same browser where you signed up, or request a new email after the project email templates use token_hash (see supabase/email-templates).'
             )
           }
           throw new Error(msg)
@@ -102,6 +105,8 @@ function ConfirmForm() {
         router.refresh()
         return
       }
+
+      await ensurePendingVenueForUser(supabase)
 
       const {
         data: { user },

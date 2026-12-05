@@ -42,12 +42,6 @@ The old list still asked to scrape Cork and build pages that already exist. This
 
 ---
 
-## Next
-
-1. Record the planner flow from `LINKEDIN_DRAFT.md` and post it
-2. Add venue photos
-
----
 
 ## Later
 
@@ -60,10 +54,3 @@ Do not start these until the Cork demo is live.
 
 ---
 
-## Launch goals
-
-- [ ] 100+ venues listed
-- [ ] 500+ events in the database
-- [x] Deployed public URL — https://irishnightlife.vercel.app
-- [ ] Page load under 2 seconds on the homepage
-- [ ] No crash on county change, map, or empty nights

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { ensurePendingVenueForUser } from '@/lib/auth/pending-venue'
 import { pathAfterSignIn, safeNextPath } from '@/lib/auth/redirect'
+import { createClient } from '@/lib/supabase/server'
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
@@ -17,6 +18,7 @@ export async function GET(request: Request) {
     const supabase = await createClient()
     const { error } = await supabase.auth.exchangeCodeForSession(code)
     if (!error) {
+      await ensurePendingVenueForUser(supabase)
       const { data: { user } } = await supabase.auth.getUser()
       const { data: profile } = user
         ? await supabase.from('users').select('role').eq('id', user.id).maybeSingle()

@@ -33,3 +33,4 @@ Tribal knowledge for the chief-of-staff session coordinating the UI redesign. Da
 ## Recurring
 
 - [quality-gate.md](./quality-gate.md) — Lint, tsc, build, and manual checklist after each phase.
+- [flow-security-review-2026-11-26.md](./flow-security-review-2026-11-26.md) — 2026-11-26 flow + security review; ops blockers and Phase 9 ID status.

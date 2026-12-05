@@ -1,5 +1,9 @@
-import { createClient } from '@/lib/supabase/server'
+import {
+  buildPendingVenueMetadata,
+  clearPendingVenueMetadata,
+} from '@/lib/auth/pending-venue'
 import { normalizeEircode } from '@/lib/eircode'
+import { createClient } from '@/lib/supabase/server'
 import { NextRequest, NextResponse } from 'next/server'
 
 export async function POST(request: NextRequest) {
@@ -23,6 +27,17 @@ export async function POST(request: NextRequest) {
 
     const supabase = await createClient()
 
+    const pendingVenue =
+      accountType === 'venue'
+        ? buildPendingVenueMetadata({
+            name: venueName,
+            address,
+            city,
+            county,
+            eircode: postcode!,
+          })
+        : null
+
     const origin = publicOrigin(request)
     const { data: authData, error: authError } = await supabase.auth.signUp({
       email,
@@ -32,6 +47,7 @@ export async function POST(request: NextRequest) {
         data: {
           full_name: fullName,
           account_type: accountType,
+          ...(pendingVenue ?? {}),
         },
       },
     })
@@ -51,8 +67,10 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    if (accountType === 'venue') {
-      // Use SECURITY DEFINER function instead of service-role fallback
+    // Email confirmation leaves signUp without a session, so auth.uid() is null
+    // and create_venue_for_owner cannot run yet. Venue fields live in metadata
+    // and are applied after confirm / first sign-in.
+    if (accountType === 'venue' && authData.session) {
       const { data: venueId, error: venueError } = await supabase.rpc('create_venue_for_owner', {
         p_name: venueName,
         p_address: address,
@@ -68,6 +86,13 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: venueError.message }, { status: 400 })
       }
 
+      const { error: metaError } = await supabase.auth.updateUser({
+        data: clearPendingVenueMetadata(),
+      })
+      if (metaError) {
+        console.error('Failed to clear pending venue metadata:', metaError)
+      }
+
       console.log('Venue created with ID:', venueId)
     }
 
@@ -78,7 +103,9 @@ export async function POST(request: NextRequest) {
         email: authData.user.email,
       },
       message: accountType === 'venue'
-        ? 'Venue registered. It stays hidden until a superadmin approves it. Check your email to confirm, then sign in.'
+        ? authData.session
+          ? 'Venue registered. It stays hidden until a superadmin approves it.'
+          : 'Account created. Check your email to confirm, then sign in — your venue will be registered automatically.'
         : 'Account created. Check your email to confirm, then sign in.',
     })
   } catch (error) {

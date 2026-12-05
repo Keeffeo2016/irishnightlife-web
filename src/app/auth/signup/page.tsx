@@ -68,10 +68,13 @@ function SignupForm() {
       }
 
       setSuccess(data.message)
-      
-      // Redirect after 2 seconds
+
+      // Redirect after 2 seconds — complete-venue is the safety net if
+      // pending venue metadata could not be applied after confirm.
       setTimeout(() => {
-        router.push(accountType === 'venue' ? '/auth/login?next=/dashboard' : '/auth/login')
+        router.push(
+          accountType === 'venue' ? '/auth/login?next=/auth/complete-venue' : '/auth/login'
+        )
       }, 2000)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred')
