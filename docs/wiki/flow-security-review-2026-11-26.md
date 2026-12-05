@@ -51,7 +51,7 @@ On 2026-11-26:
 | 2026-12-05 | Spot check `create_venue_for_owner` | **Pass** — `private` + `public` both DEFINER |
 | 2026-11-26 | Paste `supabase/email-templates/*` into Supabase Auth email templates | **Done (user, 2026-12-05)** — confirm + reset + URL config |
 | 2026-12-05 | Smoke-test new confirm/reset email (`token_hash` link) | Recommended before release |
-| 2026-11-26 | Commit uncommitted auth (`pending-venue`, callback/confirm/signup/login, templates) | Awaiting user |
+| 2026-12-05 | Commit auth + templates + JWT redaction | Done as `267da0a` on `feature/cinematic-neon-stage` (local; not pushed) |
 
 ## Phase 9 IDs as of 2026-11-26 review
 
@@ -65,9 +65,9 @@ On 2026-11-26:
 
 ## High findings still open (code)
 
-1. `publicOrigin` trusts `X-Forwarded-Host` in signup / forgot-password / auth callback — prefer `getAppUrl()` / allowlisted site URL.
-2. Uncommitted auth surface still on working tree.
-3. Dead / inconsistent `src/app/api/auth/forgot-password/route.ts` (no callers; wrong redirect target vs UI).
+1. ~~`publicOrigin` host trust~~ — **Fixed 2026-12-05** by [Auth harden](06894db0-6ccf-4095-a62e-15daa1a3ea41): `getAuthRedirectOrigin()` in `src/lib/auth/site-url.ts` uses `NEXT_PUBLIC_APP_URL` only in prod.
+2. ~~Dead forgot-password API~~ — **Removed 2026-12-05** (same agent); UI remains client-side via `/auth/confirm`.
+3. Ensure production Vercel has `NEXT_PUBLIC_APP_URL` set to the canonical origin before redeploy.
 
 ## Surface inventory pointer
 

@@ -39,6 +39,7 @@ function ForgotPasswordForm() {
         throw new Error('Enter a valid email address.')
       }
 
+      // Password reset is client-only (no /api/auth/forgot-password); redirect via /auth/confirm.
       // Prefer token_hash email templates (supabase/email-templates) so the
       // link works in any browser. Client reset still helps if templates still use PKCE.
       const supabase = createClient()

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { ensurePendingVenueForUser } from '@/lib/auth/pending-venue'
 import { pathAfterSignIn, safeNextPath } from '@/lib/auth/redirect'
+import { getAuthRedirectOrigin } from '@/lib/auth/site-url'
 import { createClient } from '@/lib/supabase/server'
 
 export async function GET(request: Request) {
@@ -8,7 +9,7 @@ export async function GET(request: Request) {
   const code = searchParams.get('code')
   const next = safeNextPath(searchParams.get('next'))
   const providerError = searchParams.get('error_description') || searchParams.get('error')
-  const origin = publicOrigin(request)
+  const origin = getAuthRedirectOrigin(request.url)
 
   if (providerError && !code) {
     return NextResponse.redirect(`${origin}/auth/login?error=${encodeURIComponent(clip(providerError))}`)
@@ -30,17 +31,6 @@ export async function GET(request: Request) {
   return NextResponse.redirect(
     `${origin}/auth/login?error=${encodeURIComponent('Sign-in could not be completed. Try again.')}`
   )
-}
-
-function publicOrigin(request: Request) {
-  const { origin } = new URL(request.url)
-  if (process.env.NODE_ENV === 'development') return origin
-
-  const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim()
-  if (forwardedHost && /^[a-z0-9.-]+(?::\d+)?$/i.test(forwardedHost)) {
-    return `https://${forwardedHost}`
-  }
-  return origin
 }
 
 function clip(value: string) {

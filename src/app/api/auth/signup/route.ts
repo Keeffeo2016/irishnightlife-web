@@ -2,6 +2,7 @@ import {
   buildPendingVenueMetadata,
   clearPendingVenueMetadata,
 } from '@/lib/auth/pending-venue'
+import { getAuthRedirectOrigin } from '@/lib/auth/site-url'
 import { normalizeEircode } from '@/lib/eircode'
 import { createClient } from '@/lib/supabase/server'
 import { NextRequest, NextResponse } from 'next/server'
@@ -38,7 +39,7 @@ export async function POST(request: NextRequest) {
           })
         : null
 
-    const origin = publicOrigin(request)
+    const origin = getAuthRedirectOrigin(request.url)
     const { data: authData, error: authError } = await supabase.auth.signUp({
       email,
       password,
@@ -115,15 +116,4 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     )
   }
-}
-
-function publicOrigin(request: NextRequest) {
-  const { origin } = new URL(request.url)
-  if (process.env.NODE_ENV === 'development') return origin
-
-  const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim()
-  if (forwardedHost && /^[a-z0-9.-]+(?::\d+)?$/i.test(forwardedHost)) {
-    return `https://${forwardedHost}`
-  }
-  return origin
 }
