@@ -4,7 +4,6 @@ import { Card, CardContent } from '@/components/ui/card'
 import { CheckCircle, MapPin, Users, TrendingUp } from 'lucide-react'
 import { PageHero, HeroAccent } from '@/components/layout/PageHero'
 import { VenueFaq } from '@/components/venues/VenueFaq'
-import { LEGAL_CONTROLLER } from '@/content/legal/types'
 
 export default function ForVenuesPage() {
   return (
@@ -123,7 +122,7 @@ export default function ForVenuesPage() {
       <section id="pricing" className="py-16 bg-background">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <h2 className="text-3xl font-bold text-foreground text-center mb-12">Simple Pricing</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-8 max-w-6xl mx-auto">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-5xl mx-auto">
             <Card className="bg-card border-border">
               <CardContent className="p-6">
                 <h3 className="text-xl font-bold text-foreground mb-2">Free</h3>
@@ -211,34 +210,6 @@ export default function ForVenuesPage() {
                     Start Unlimited
                   </Button>
                 </Link>
-              </CardContent>
-            </Card>
-
-            <Card className="bg-card border-border">
-              <CardContent className="p-6">
-                <h3 className="text-xl font-bold text-foreground mb-2">Enterprise</h3>
-                <div className="text-4xl font-bold text-foreground mb-4">
-                  Custom
-                </div>
-                <ul className="space-y-3 mb-6">
-                  <li className="flex items-center gap-2 text-muted-foreground">
-                    <CheckCircle className="h-5 w-5 text-primary" />
-                    Everything in Unlimited
-                  </li>
-                  <li className="flex items-center gap-2 text-muted-foreground">
-                    <CheckCircle className="h-5 w-5 text-primary" />
-                    Multiple venues
-                  </li>
-                  <li className="flex items-center gap-2 text-muted-foreground">
-                    <CheckCircle className="h-5 w-5 text-primary" />
-                    Priority support
-                  </li>
-                </ul>
-                <a href={`mailto:${LEGAL_CONTROLLER.email}?subject=Enterprise%20enquiry`}>
-                  <Button variant="brand-outline" className="w-full">
-                    Contact Sales
-                  </Button>
-                </a>
               </CardContent>
             </Card>
           </div>
