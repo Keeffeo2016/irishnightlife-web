@@ -10,8 +10,6 @@ import {
 } from '@/lib/billing-ops'
 import { getStripe, getStripeWebhookSecret } from '@/lib/stripe'
 
-export const runtime = 'nodejs'
-
 async function resolvePaymentIntentIdFromCharge(
   stripe: Stripe,
   charge: Stripe.Charge
