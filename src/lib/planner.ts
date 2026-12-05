@@ -63,7 +63,7 @@ interface StopLike {
   event: {
     id: string
     start_time: string
-    venues?: { id?: string }
+    venues?: { id?: string } | null
   }
 }
 
